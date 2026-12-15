@@ -2,6 +2,8 @@
 
 A learning progress tracker built with TanStack Start, Bun, Cloudflare Workers, and D1. The interface is in English.
 
+Live app: https://do-it.sulthonkk-do-it.workers.dev
+
 ## Local setup
 
 ```bash
@@ -14,11 +16,10 @@ Open `http://localhost:3000`. Register with an email address and a password of a
 
 ## Deploy
 
-The D1 database ID in `wrangler.jsonc` is a placeholder. Create a remote D1 database named `do-it`, replace that ID, apply the migration remotely, then deploy:
+The remote D1 database is configured in `wrangler.jsonc`. Apply the migration remotely, then deploy:
 
 ```bash
 bunx wrangler login
-bunx wrangler d1 create do-it
 bunx wrangler d1 migrations apply do-it --remote
 bun run deploy
 ```
@@ -28,7 +29,6 @@ Run `bunx wrangler types` after changing the Wrangler configuration.
 ## Current limitations
 
 - Email verification and password reset are not implemented.
+- Registration and login are throttled in D1. Passwords use salted PBKDF2 at Cloudflare's supported 100,000-iteration limit.
 - Satoshi loads from an external font CDN.
 - The account document uses optimistic versioning; concurrent edits on two devices require reload on conflict.
-
-

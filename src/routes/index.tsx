@@ -64,19 +64,34 @@ const shift = (date: Date, n: number) => {
 const youtubeId = (url: string) => {
 	try {
 		const u = new URL(url);
-		return u.hostname === "youtu.be"
-			? u.pathname.slice(1)
-			: u.hostname.endsWith("youtube.com")
-				? u.searchParams.get("v") || ""
-				: "";
+		if (u.hostname === "youtu.be") {
+			return u.pathname.slice(1);
+		}
+		if (u.hostname.endsWith("youtube.com")) {
+			return u.searchParams.get("v") || "";
+		}
+		return "";
 	} catch {
 		return "";
 	}
 };
 const week = () => day(shift(new Date(), -((new Date().getDay() + 6) % 7)));
+const milestoneStatus = (milestone: Milestone) => {
+	if (
+		milestone.steps.length > 0 &&
+		milestone.steps.every((step) => step.done)
+	) {
+		return "Practiced";
+	}
+	if (milestone.steps.some((step) => step.done)) {
+		return "Learning";
+	}
+	return "Not started";
+};
 
 export const Route = createFileRoute("/")({ component: App });
 
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: this top-level screen coordinates the four product views
 function App() {
 	const [store, setStore] = useState<Store>(initial);
 	const [ready, setReady] = useState(false);
@@ -162,34 +177,43 @@ function App() {
 	const visible = useMemo(
 		() =>
 			store.tasks
-				.filter((t) =>
-					view === "goals"
-						? t.goalId === activeGoal
-						: view === "today"
-							? t.sessions.some((s) => s.date === today)
-							: view === "upcoming"
-								? t.sessions.some(
-										(s) =>
-											s.date >= today && s.date <= day(shift(new Date(), 6))
-									)
-								: false
-				)
+				.filter((t) => {
+					if (view === "goals") {
+						return t.goalId === activeGoal;
+					}
+					if (view === "today") {
+						return t.sessions.some((s) => s.date === today);
+					}
+					if (view === "upcoming") {
+						return t.sessions.some(
+							(s) => s.date >= today && s.date <= day(shift(new Date(), 6))
+						);
+					}
+					return false;
+				})
 				.sort((a, b) => {
 					const first = (t: Task) =>
 						[...t.sessions].sort((x, y) =>
 							`${x.date}${x.start}`.localeCompare(`${y.date}${y.start}`)
 						)[0];
-					const x = first(a);
-					const y = first(b);
-					return `${x?.date || ""}${x?.start || ""}`.localeCompare(
-						`${y?.date || ""}${y?.start || ""}`
+					const firstSession = first(a);
+					const secondSession = first(b);
+					return `${firstSession?.date || ""}${firstSession?.start || ""}`.localeCompare(
+						`${secondSession?.date || ""}${secondSession?.start || ""}`
 					);
 				}),
 		[store.tasks, view, activeGoal, today]
 	);
 
+	const videoGoalId = goal?.id;
+	const videoUrl = goal?.youtube;
+	const initialVideoPosition = videoGoalId
+		? store.positions[videoGoalId] || 0
+		: 0;
+	// The saved position is read only when a new player mounts; updates must not restart playback.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: playback position updates must not remount the player
 	useEffect(() => {
-		if (!(task && goal && youtubeId(goal.youtube))) {
+		if (!(activeTask && videoGoalId && videoUrl && youtubeId(videoUrl))) {
 			return;
 		}
 		let closed = false;
@@ -204,23 +228,21 @@ function App() {
 			if (closed) {
 				return;
 			}
-			const YT = (
-				window as typeof window & {
-					YT?: {
-						Player: new (
-							id: string,
-							options: object
-						) => { getCurrentTime: () => number; destroy: () => void };
-					};
-				}
-			).YT;
+			const { YT } = window as typeof window & {
+				YT?: {
+					Player: new (
+						id: string,
+						options: object
+					) => { getCurrentTime: () => number; destroy: () => void };
+				};
+			};
 			if (!YT?.Player) {
 				window.setTimeout(mount, 200);
 				return;
 			}
 			player.current = new YT.Player("video-player", {
-				videoId: youtubeId(goal.youtube),
-				playerVars: { start: Math.floor(store.positions[goal.id] || 0) },
+				videoId: youtubeId(videoUrl),
+				playerVars: { start: Math.floor(initialVideoPosition) },
 			});
 			timer = setInterval(() => {
 				try {
@@ -228,10 +250,12 @@ function App() {
 					if (seconds > 0) {
 						setStore((s) => ({
 							...s,
-							positions: { ...s.positions, [goal.id]: seconds },
+							positions: { ...s.positions, [videoGoalId]: seconds },
 						}));
 					}
-				} catch {}
+				} catch {
+					setNotice("Video progress could not be read.");
+				}
 			}, 3000);
 		};
 		mount();
@@ -242,10 +266,12 @@ function App() {
 			}
 			try {
 				player.current?.destroy();
-			} catch {}
+			} catch {
+				player.current = null;
+			}
 			player.current = null;
 		};
-	}, [goal?.id, goal?.youtube, store.positions, task, goal]);
+	}, [activeTask, videoGoalId, videoUrl]);
 
 	const start = week();
 	const end = day(shift(new Date(`${start}T12:00:00`), 6));
@@ -300,6 +326,7 @@ function App() {
 							setView(key);
 							setActiveTask("");
 						}}
+						type="button"
 					>
 						<span>{icon}</span>
 						{text}
@@ -307,7 +334,11 @@ function App() {
 				))}
 				<div className="nav-caption goals-caption">
 					GOALS{" "}
-					<button aria-label="Add goal" onClick={() => setDialog("goal")}>
+					<button
+						aria-label="Add goal"
+						onClick={() => setDialog("goal")}
+						type="button"
+					>
 						＋
 					</button>
 				</div>
@@ -320,6 +351,7 @@ function App() {
 							setView("goals");
 							setActiveTask("");
 						}}
+						type="button"
 					>
 						<span className="nav-dot" />
 						{g.title}
@@ -327,7 +359,10 @@ function App() {
 				))}
 				<div className="sidebar-foot">
 					<small>{account.email}</small>
-					<button onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
+					<button
+						onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+						type="button"
+					>
 						{theme === "dark" ? "☼  Light mode" : "☾  Dark mode"}
 					</button>
 					<button
@@ -337,6 +372,7 @@ function App() {
 							setReady(false);
 							setStore(initial);
 						}}
+						type="button"
 					>
 						Sign out
 					</button>
@@ -353,7 +389,11 @@ function App() {
 								day: "numeric",
 							})}
 						</span>
-						<button className="primary" onClick={() => setDialog("task")}>
+						<button
+							className="primary"
+							onClick={() => setDialog("task")}
+							type="button"
+						>
 							＋ Add task
 						</button>
 					</div>
@@ -366,7 +406,10 @@ function App() {
 								subtitle="Small sessions. Real progress."
 								title="Today"
 							/>
-							<Section detail={`${visible.length} tasks`} title="Timeline" />
+							<Section
+								detail={`${visible.flatMap((item) => item.sessions.filter((session) => session.date === today)).length} sessions`}
+								title="Timeline"
+							/>
 							<TaskList
 								add={() => setDialog("task")}
 								complete={complete}
@@ -392,7 +435,7 @@ function App() {
 								return (
 									<div className="day-block" key={date}>
 										<Section
-											detail={`${items.length} sessions`}
+											detail={`${items.flatMap((item) => item.sessions.filter((session) => session.date === date)).length} sessions`}
 											title={
 												i
 													? new Date(`${date}T12:00:00`).toLocaleDateString(
@@ -474,13 +517,7 @@ function App() {
 									<div className="milestone" key={m.id}>
 										<div className="milestone-head">
 											<strong>{m.title}</strong>
-											<span>
-												{m.steps.length && m.steps.every((s) => s.done)
-													? "Practiced"
-													: m.steps.some((s) => s.done)
-														? "Learning"
-														: "Not started"}
-											</span>
+											<span>{milestoneStatus(m)}</span>
 										</div>
 										{m.steps.map((step) => (
 											<label className="step" key={step.id}>
@@ -609,30 +646,31 @@ function App() {
 				</div>
 			</main>
 			{task && (
-				<div
-					className="overlay"
-					onMouseDown={(e) => {
-						if (e.target === e.currentTarget) {
-							setActiveTask("");
-						}
-					}}
-				>
+				<div className="overlay">
 					<section className="drawer">
 						<div className="drawer-head">
 							<small>TASK DETAILS</small>
-							<button aria-label="Close" onClick={() => setActiveTask("")}>
+							<button
+								aria-label="Close"
+								onClick={() => setActiveTask("")}
+								type="button"
+							>
 								×
 							</button>
 						</div>
 						<div className="drawer-title">
-							<button className="check" onClick={() => complete(task)}>
+							<button
+								className="check"
+								onClick={() => complete(task)}
+								type="button"
+							>
 								{task.done ? "✓" : ""}
 							</button>
 							<h2>{task.title}</h2>
 						</div>
 						<p>{task.description}</p>
 						<div className="muted">{goal?.title || "Personal task"}</div>
-						{notice && <p className="notice">{notice}</p>}
+						{notice ? <p className="notice">{notice}</p> : null}
 						<Section title="Study sessions" />
 						{task.sessions.map((s) => (
 							<div className="session" key={s.id}>
@@ -645,6 +683,7 @@ function App() {
 											sessions: t.sessions.filter((item) => item.id !== s.id),
 										}))
 									}
+									type="button"
 								>
 									×
 								</button>
@@ -765,7 +804,9 @@ function Empty({
 			<div>✳</div>
 			<h3>A clear space to begin</h3>
 			<p>{text}</p>
-			<button onClick={click}>＋ {action}</button>
+			<button onClick={click} type="button">
+				＋ {action}
+			</button>
 		</div>
 	);
 }
@@ -786,35 +827,51 @@ function TaskList({
 	add: () => void;
 	compact?: boolean;
 }) {
+	const entries = date
+		? tasks.flatMap((task) =>
+				task.sessions
+					.filter((session) => session.date === date)
+					.map((session) => ({ task, session }))
+			)
+		: tasks.map((task) => ({ task, session: task.sessions[0] }));
+	entries.sort((left, right) =>
+		(left.session?.start || "").localeCompare(right.session?.start || "")
+	);
 	return (
 		<div className="tasks">
-			{tasks.map((t) => {
-				const session =
-					t.sessions.find((s) => s.date === date) || t.sessions[0];
-				return (
-					<div className={`task ${t.done ? "done" : ""}`} key={t.id}>
-						<button
-							aria-label={`Complete ${t.title}`}
-							className="check"
-							onClick={() => complete(t)}
-						>
-							{t.done ? "✓" : ""}
-						</button>
-						<button className="task-name" onClick={() => open(t.id)}>
-							<strong>{t.title}</strong>
-							<small>
-								{t.description ||
-									goals.find((g) => g.id === t.goalId)?.title ||
-									"Personal task"}
-							</small>
-						</button>
-						<time>
-							{session ? `${session.start}–${session.end}` : "Unscheduled"}
-						</time>
-					</div>
-				);
-			})}
-			{tasks.length === 0 &&
+			{entries.map(({ task: t, session }) => (
+				<div
+					className={`task ${t.done ? "done" : ""}`}
+					key={session?.id || t.id}
+				>
+					<button
+						aria-label={`Complete ${t.title}`}
+						className="check"
+						onClick={() => complete(t)}
+						type="button"
+					>
+						{t.done ? "✓" : ""}
+					</button>
+					<button
+						className="task-name"
+						onClick={() => open(t.id)}
+						type="button"
+					>
+						<strong>{t.title}</strong>
+						<small>
+							{t.description ||
+								goals.find((g) => g.id === t.goalId)?.title ||
+								"Personal task"}
+						</small>
+					</button>
+					<time>
+						{session
+							? `${session.start}–${session.end}${session.end <= session.start ? " (+1 day)" : ""}`
+							: "Unscheduled"}
+					</time>
+				</div>
+			))}
+			{entries.length === 0 &&
 				(compact ? (
 					<div className="quiet">No sessions planned</div>
 				) : (
@@ -886,7 +943,9 @@ function SessionAdd({ add }: { add: (session: Session) => void }) {
 				type="time"
 				value={end}
 			/>
-			<button aria-label="Add session">＋</button>
+			<button aria-label="Add session" type="submit">
+				＋
+			</button>
 		</form>
 	);
 }
@@ -903,14 +962,7 @@ function GoalDialog({
 	const [output, setOutput] = useState("");
 	const [youtube, setYoutube] = useState("");
 	return (
-		<div
-			className="modal-layer"
-			onMouseDown={(e) => {
-				if (e.target === e.currentTarget) {
-					close();
-				}
-			}}
-		>
+		<div className="modal-layer">
 			<form
 				className="modal"
 				onSubmit={(e) => {
@@ -987,7 +1039,9 @@ function GoalDialog({
 					<button onClick={close} type="button">
 						Cancel
 					</button>
-					<button className="primary">Create goal</button>
+					<button className="primary" type="submit">
+						Create goal
+					</button>
 				</div>
 			</form>
 		</div>
@@ -1013,14 +1067,7 @@ function TaskDialog({
 	const [end, setEnd] = useState("10:00");
 	const goal = goals.find((g) => g.id === goalId);
 	return (
-		<div
-			className="modal-layer"
-			onMouseDown={(e) => {
-				if (e.target === e.currentTarget) {
-					close();
-				}
-			}}
-		>
+		<div className="modal-layer">
 			<form
 				className="modal"
 				onSubmit={(e) => {
@@ -1131,7 +1178,9 @@ function TaskDialog({
 					<button onClick={close} type="button">
 						Cancel
 					</button>
-					<button className="primary">Create task</button>
+					<button className="primary" type="submit">
+						Create task
+					</button>
 				</div>
 			</form>
 		</div>
@@ -1152,6 +1201,10 @@ function Auth({
 	const [password, setPassword] = useState("");
 	const [error, setError] = useState("");
 	const [busy, setBusy] = useState(false);
+	let submitLabel = mode === "register" ? "Create account" : "Sign in";
+	if (busy) {
+		submitLabel = "Please wait…";
+	}
 	return (
 		<div className={`app ${theme} auth-page`}>
 			<div className="auth-card">
@@ -1214,13 +1267,9 @@ function Auth({
 							value={password}
 						/>
 					</label>
-					{error && <div className="notice">{error}</div>}
-					<button className="primary" disabled={busy}>
-						{busy
-							? "Please wait…"
-							: mode === "register"
-								? "Create account"
-								: "Sign in"}
+					{error ? <div className="notice">{error}</div> : null}
+					<button className="primary" disabled={busy} type="submit">
+						{submitLabel}
 					</button>
 				</form>
 				<div className="auth-switch">
@@ -1230,6 +1279,7 @@ function Auth({
 							setMode(mode === "register" ? "login" : "register");
 							setError("");
 						}}
+						type="button"
 					>
 						{mode === "register" ? "Sign in" : "Create account"}
 					</button>
@@ -1237,6 +1287,7 @@ function Auth({
 				<button
 					className="theme-auth"
 					onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+					type="button"
 				>
 					{theme === "dark" ? "☼ Light mode" : "☾ Dark mode"}
 				</button>
