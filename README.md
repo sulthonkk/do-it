@@ -2,6 +2,8 @@
 
 A learning progress tracker built with TanStack Start, Bun, Cloudflare Workers, and D1. The interface is in English.
 
+The milestone checklist uses the free [AffectUI Progress Tracker](https://www.affectui.com/components/progress-tracker), retrieved through AffectUI's MCP endpoint and adapted to Do-it's coral design tokens and persisted goal state.
+
 Live app: https://do-it.sulthonkk-do-it.workers.dev
 
 ## Local setup
@@ -25,6 +27,8 @@ bun run deploy
 ```
 
 Run `bunx wrangler types` after changing the Wrangler configuration.
+
+The main goal, task, reflection, weekly review, and shared video-resume flows were exercised with `agent-browser`. The production milestone checklist was also verified to keep its `Practiced` status after reload.
 
 ## Current limitations
 

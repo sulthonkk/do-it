@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ProgressTracker } from "../components/ui/progress-tracker";
 import "../styles.css";
 import {
 	getAccount,
@@ -519,32 +520,37 @@ function App() {
 											<strong>{m.title}</strong>
 											<span>{milestoneStatus(m)}</span>
 										</div>
-										{m.steps.map((step) => (
-											<label className="step" key={step.id}>
-												<input
-													checked={step.done}
-													onChange={() =>
-														editGoal(goal.id, (g) => ({
-															...g,
-															milestones: g.milestones.map((item) =>
-																item.id === m.id
-																	? {
-																			...item,
-																			steps: item.steps.map((s) =>
-																				s.id === step.id
-																					? { ...s, done: !s.done }
-																					: s
-																			),
-																		}
-																	: item
-															),
-														}))
-													}
-													type="checkbox"
-												/>
-												{step.text}
-											</label>
-										))}
+										{m.steps.length > 0 && (
+											<ProgressTracker
+												key={m.steps
+													.map((step) => `${step.id}:${step.done}`)
+													.join("|")}
+												onChange={(steps) =>
+													editGoal(goal.id, (g) => ({
+														...g,
+														milestones: g.milestones.map((item) =>
+															item.id === m.id
+																? {
+																		...item,
+																		steps: item.steps.map((s) => ({
+																			...s,
+																			done:
+																				steps.find((step) => step.id === s.id)
+																					?.done ?? s.done,
+																		})),
+																	}
+																: item
+														),
+													}))
+												}
+												steps={m.steps.map((step) => ({
+													id: step.id,
+													label: step.text,
+													done: step.done,
+												}))}
+												title="Checklist progress"
+											/>
+										)}
 										<Inline
 											add={(text) =>
 												editGoal(goal.id, (g) => ({
