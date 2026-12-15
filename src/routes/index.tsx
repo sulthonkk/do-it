@@ -1,0 +1,1246 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import "../styles.css";
+import {
+	getAccount,
+	getDocument,
+	login,
+	logout,
+	register,
+	saveDocument,
+} from "../server/data";
+
+interface Step {
+	done: boolean;
+	id: string;
+	text: string;
+}
+interface Milestone {
+	id: string;
+	steps: Step[];
+	title: string;
+}
+interface Goal {
+	deadline: string;
+	horizon: string;
+	id: string;
+	milestones: Milestone[];
+	output: string;
+	title: string;
+	verified: boolean;
+	youtube: string;
+}
+interface Session {
+	date: string;
+	end: string;
+	id: string;
+	start: string;
+}
+interface Task {
+	description: string;
+	done: boolean;
+	goalId: string;
+	id: string;
+	milestoneId: string;
+	reflection: string;
+	sessions: Session[];
+	title: string;
+}
+interface Store {
+	goals: Goal[];
+	positions: Record<string, number>;
+	reviews: Record<string, string>;
+	tasks: Task[];
+}
+const initial: Store = { goals: [], tasks: [], reviews: {}, positions: {} };
+const uid = () => crypto.randomUUID();
+const day = (date = new Date()) =>
+	`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+const shift = (date: Date, n: number) => {
+	const result = new Date(date);
+	result.setDate(result.getDate() + n);
+	return result;
+};
+const youtubeId = (url: string) => {
+	try {
+		const u = new URL(url);
+		return u.hostname === "youtu.be"
+			? u.pathname.slice(1)
+			: u.hostname.endsWith("youtube.com")
+				? u.searchParams.get("v") || ""
+				: "";
+	} catch {
+		return "";
+	}
+};
+const week = () => day(shift(new Date(), -((new Date().getDay() + 6) % 7)));
+
+export const Route = createFileRoute("/")({ component: App });
+
+function App() {
+	const [store, setStore] = useState<Store>(initial);
+	const [ready, setReady] = useState(false);
+	const [view, setView] = useState<"today" | "upcoming" | "goals" | "review">(
+		"today"
+	);
+	const [activeGoal, setActiveGoal] = useState("");
+	const [activeTask, setActiveTask] = useState("");
+	const [dialog, setDialog] = useState<"goal" | "task" | null>(null);
+	const [theme, setTheme] = useState("dark");
+	const [notice, setNotice] = useState("");
+	const [account, setAccount] = useState<{ id: string; email: string } | null>(
+		null
+	);
+	const [loading, setLoading] = useState(true);
+	const version = useRef(0);
+	const saving = useRef<Promise<void>>(Promise.resolve());
+	const player = useRef<{
+		getCurrentTime: () => number;
+		destroy: () => void;
+	} | null>(null);
+	const task = store.tasks.find((t) => t.id === activeTask);
+	const goal = store.goals.find((g) => g.id === (task?.goalId || activeGoal));
+	const today = day();
+
+	useEffect(() => {
+		setTheme(localStorage.getItem("do-it-theme") || "dark");
+		getAccount()
+			.then(async (user) => {
+				if (user) {
+					const row = await getDocument();
+					if (row) {
+						version.current = row.version;
+						setStore(JSON.parse(row.document));
+						setAccount(user);
+						setReady(true);
+					}
+				}
+			})
+			.catch((error) => setNotice(error.message))
+			.finally(() => setLoading(false));
+	}, []);
+	useEffect(() => {
+		if (!(ready && account)) {
+			return;
+		}
+		const value = JSON.stringify(store);
+		const timer = window.setTimeout(() => {
+			saving.current = saving.current
+				.then(async () => {
+					version.current = await saveDocument({
+						data: { document: value, version: version.current },
+					});
+				})
+				.catch((error) => setNotice(error.message));
+		}, 600);
+		return () => window.clearTimeout(timer);
+	}, [store, ready, account]);
+	useEffect(() => {
+		if (ready) {
+			localStorage.setItem("do-it-theme", theme);
+		}
+	}, [theme, ready]);
+	const editGoal = (id: string, fn: (goal: Goal) => Goal) =>
+		setStore((s) => ({
+			...s,
+			goals: s.goals.map((g) => (g.id === id ? fn(g) : g)),
+		}));
+	const editTask = (id: string, fn: (task: Task) => Task) =>
+		setStore((s) => ({
+			...s,
+			tasks: s.tasks.map((t) => (t.id === id ? fn(t) : t)),
+		}));
+	const complete = (t: Task) => {
+		if (!(t.done || t.reflection.trim())) {
+			setActiveTask(t.id);
+			setNotice("Write a reflection before completing this task.");
+			return;
+		}
+		editTask(t.id, (item) => ({ ...item, done: !item.done }));
+		setNotice("");
+	};
+	const visible = useMemo(
+		() =>
+			store.tasks
+				.filter((t) =>
+					view === "goals"
+						? t.goalId === activeGoal
+						: view === "today"
+							? t.sessions.some((s) => s.date === today)
+							: view === "upcoming"
+								? t.sessions.some(
+										(s) =>
+											s.date >= today && s.date <= day(shift(new Date(), 6))
+									)
+								: false
+				)
+				.sort((a, b) => {
+					const first = (t: Task) =>
+						[...t.sessions].sort((x, y) =>
+							`${x.date}${x.start}`.localeCompare(`${y.date}${y.start}`)
+						)[0];
+					const x = first(a);
+					const y = first(b);
+					return `${x?.date || ""}${x?.start || ""}`.localeCompare(
+						`${y?.date || ""}${y?.start || ""}`
+					);
+				}),
+		[store.tasks, view, activeGoal, today]
+	);
+
+	useEffect(() => {
+		if (!(task && goal && youtubeId(goal.youtube))) {
+			return;
+		}
+		let closed = false;
+		let timer: ReturnType<typeof setInterval> | undefined;
+		if (!document.querySelector("#yt-api")) {
+			const script = document.createElement("script");
+			script.id = "yt-api";
+			script.src = "https://www.youtube.com/iframe_api";
+			document.body.appendChild(script);
+		}
+		const mount = () => {
+			if (closed) {
+				return;
+			}
+			const YT = (
+				window as typeof window & {
+					YT?: {
+						Player: new (
+							id: string,
+							options: object
+						) => { getCurrentTime: () => number; destroy: () => void };
+					};
+				}
+			).YT;
+			if (!YT?.Player) {
+				window.setTimeout(mount, 200);
+				return;
+			}
+			player.current = new YT.Player("video-player", {
+				videoId: youtubeId(goal.youtube),
+				playerVars: { start: Math.floor(store.positions[goal.id] || 0) },
+			});
+			timer = setInterval(() => {
+				try {
+					const seconds = Math.floor(player.current?.getCurrentTime() || 0);
+					if (seconds > 0) {
+						setStore((s) => ({
+							...s,
+							positions: { ...s.positions, [goal.id]: seconds },
+						}));
+					}
+				} catch {}
+			}, 3000);
+		};
+		mount();
+		return () => {
+			closed = true;
+			if (timer) {
+				clearInterval(timer);
+			}
+			try {
+				player.current?.destroy();
+			} catch {}
+			player.current = null;
+		};
+	}, [goal?.id, goal?.youtube, store.positions, task, goal]);
+
+	const start = week();
+	const end = day(shift(new Date(`${start}T12:00:00`), 6));
+	const sessions = store.tasks.flatMap((t) =>
+		t.sessions
+			.filter((s) => s.date >= start && s.date <= end)
+			.map((s) => ({ t, s }))
+	);
+	if (loading) {
+		return (
+			<div className={`app ${theme}`}>
+				<div className="auth-loading">Opening Do-it…</div>
+			</div>
+		);
+	}
+	if (!account) {
+		return (
+			<Auth
+				onSuccess={async (user) => {
+					const row = await getDocument();
+					if (row) {
+						version.current = row.version;
+						setStore(JSON.parse(row.document));
+						setAccount(user);
+						setReady(true);
+					}
+				}}
+				setTheme={setTheme}
+				theme={theme}
+			/>
+		);
+	}
+	return (
+		<div className={`app ${theme}`}>
+			<aside className="sidebar">
+				<div className="brand">
+					<span className="brand-icon">✓</span>do-it
+					<span className="coral">.</span>
+				</div>
+				<div className="nav-caption">WORKSPACE</div>
+				{(
+					[
+						["today", "◉", "Today"],
+						["upcoming", "▦", "Next 7 days"],
+						["review", "◫", "Weekly review"],
+					] as const
+				).map(([key, icon, text]) => (
+					<button
+						className={`nav ${view === key ? "selected" : ""}`}
+						key={key}
+						onClick={() => {
+							setView(key);
+							setActiveTask("");
+						}}
+					>
+						<span>{icon}</span>
+						{text}
+					</button>
+				))}
+				<div className="nav-caption goals-caption">
+					GOALS{" "}
+					<button aria-label="Add goal" onClick={() => setDialog("goal")}>
+						＋
+					</button>
+				</div>
+				{store.goals.map((g) => (
+					<button
+						className={`nav ${view === "goals" && activeGoal === g.id ? "selected" : ""}`}
+						key={g.id}
+						onClick={() => {
+							setActiveGoal(g.id);
+							setView("goals");
+							setActiveTask("");
+						}}
+					>
+						<span className="nav-dot" />
+						{g.title}
+					</button>
+				))}
+				<div className="sidebar-foot">
+					<small>{account.email}</small>
+					<button onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
+						{theme === "dark" ? "☼  Light mode" : "☾  Dark mode"}
+					</button>
+					<button
+						onClick={async () => {
+							await logout();
+							setAccount(null);
+							setReady(false);
+							setStore(initial);
+						}}
+					>
+						Sign out
+					</button>
+				</div>
+			</aside>
+			<main className="main">
+				<header className="topbar">
+					<span>PERSONAL LEARNING SPACE</span>
+					<div>
+						<span>
+							{new Date().toLocaleDateString("en-US", {
+								weekday: "short",
+								month: "short",
+								day: "numeric",
+							})}
+						</span>
+						<button className="primary" onClick={() => setDialog("task")}>
+							＋ Add task
+						</button>
+					</div>
+				</header>
+				<div className="content">
+					{view === "today" && (
+						<>
+							<Heading
+								eyebrow="YOUR FOCUS, ONE DAY AT A TIME"
+								subtitle="Small sessions. Real progress."
+								title="Today"
+							/>
+							<Section detail={`${visible.length} tasks`} title="Timeline" />
+							<TaskList
+								add={() => setDialog("task")}
+								complete={complete}
+								date={today}
+								goals={store.goals}
+								open={setActiveTask}
+								tasks={visible}
+							/>
+						</>
+					)}
+					{view === "upcoming" && (
+						<>
+							<Heading
+								eyebrow="THE WEEK AHEAD"
+								subtitle="Plan the next step, not the entire journey."
+								title="Next 7 days"
+							/>
+							{Array.from({ length: 7 }, (_, i) => {
+								const date = day(shift(new Date(), i));
+								const items = visible.filter((t) =>
+									t.sessions.some((s) => s.date === date)
+								);
+								return (
+									<div className="day-block" key={date}>
+										<Section
+											detail={`${items.length} sessions`}
+											title={
+												i
+													? new Date(`${date}T12:00:00`).toLocaleDateString(
+															"en-US",
+															{
+																weekday: "long",
+																month: "short",
+																day: "numeric",
+															}
+														)
+													: "Today"
+											}
+										/>
+										<TaskList
+											add={() => setDialog("task")}
+											compact
+											complete={complete}
+											date={date}
+											goals={store.goals}
+											open={setActiveTask}
+											tasks={items}
+										/>
+									</div>
+								);
+							})}
+						</>
+					)}
+					{view === "goals" &&
+						(goal ? (
+							<>
+								<Heading
+									eyebrow={`${goal.horizon.toUpperCase()} GOAL · DUE ${goal.deadline || "WHEN READY"}`}
+									subtitle={
+										goal.output || "Describe the learning output you will make."
+									}
+									title={goal.title}
+								/>
+								<div className="stat-strip">
+									<div>
+										<small>GOAL STATUS</small>
+										<strong>
+											{goal.verified ? "Achieved" : "In progress"}
+										</strong>
+									</div>
+									<div>
+										<small>MILESTONES</small>
+										<strong>
+											{
+												goal.milestones.filter(
+													(m) =>
+														m.steps.length > 0 && m.steps.every((s) => s.done)
+												).length
+											}{" "}
+											/ {goal.milestones.length}
+										</strong>
+									</div>
+									<div>
+										<small>LEARNING OUTPUT</small>
+										<strong>
+											{goal.verified ? "Verified" : "Not verified"}
+										</strong>
+									</div>
+								</div>
+								<label className="verify">
+									<input
+										checked={goal.verified}
+										onChange={() =>
+											editGoal(goal.id, (g) => ({
+												...g,
+												verified: !g.verified,
+											}))
+										}
+										type="checkbox"
+									/>{" "}
+									I made the learning output and verified it myself
+								</label>
+								<Section title="Milestones & steps" />
+								{goal.milestones.map((m) => (
+									<div className="milestone" key={m.id}>
+										<div className="milestone-head">
+											<strong>{m.title}</strong>
+											<span>
+												{m.steps.length && m.steps.every((s) => s.done)
+													? "Practiced"
+													: m.steps.some((s) => s.done)
+														? "Learning"
+														: "Not started"}
+											</span>
+										</div>
+										{m.steps.map((step) => (
+											<label className="step" key={step.id}>
+												<input
+													checked={step.done}
+													onChange={() =>
+														editGoal(goal.id, (g) => ({
+															...g,
+															milestones: g.milestones.map((item) =>
+																item.id === m.id
+																	? {
+																			...item,
+																			steps: item.steps.map((s) =>
+																				s.id === step.id
+																					? { ...s, done: !s.done }
+																					: s
+																			),
+																		}
+																	: item
+															),
+														}))
+													}
+													type="checkbox"
+												/>
+												{step.text}
+											</label>
+										))}
+										<Inline
+											add={(text) =>
+												editGoal(goal.id, (g) => ({
+													...g,
+													milestones: g.milestones.map((item) =>
+														item.id === m.id
+															? {
+																	...item,
+																	steps: [
+																		...item.steps,
+																		{ id: uid(), text, done: false },
+																	],
+																}
+															: item
+													),
+												}))
+											}
+											placeholder="Add a checklist step"
+										/>
+									</div>
+								))}
+								<Inline
+									add={(title) =>
+										editGoal(goal.id, (g) => ({
+											...g,
+											milestones: [
+												...g.milestones,
+												{ id: uid(), title, steps: [] },
+											],
+										}))
+									}
+									placeholder="Add a milestone"
+								/>
+								<Section
+									detail={`${visible.length} tasks`}
+									title="Linked tasks"
+								/>
+								<TaskList
+									add={() => setDialog("task")}
+									complete={complete}
+									goals={store.goals}
+									open={setActiveTask}
+									tasks={visible}
+								/>
+							</>
+						) : (
+							<Empty
+								action="Create goal"
+								click={() => setDialog("goal")}
+								text="Set a direction for your learning."
+							/>
+						))}
+					{view === "review" && (
+						<>
+							<Heading
+								eyebrow={`MONDAY TO SUNDAY · ${start} — ${end}`}
+								subtitle="Notice what moved, then choose what matters next."
+								title="Weekly review"
+							/>
+							<div className="stat-strip review-stats">
+								<div>
+									<strong>{sessions.length}</strong>
+									<small>Sessions planned</small>
+								</div>
+								<div>
+									<strong>
+										{
+											new Set(
+												sessions.filter(({ t }) => t.done).map(({ t }) => t.id)
+											).size
+										}
+									</strong>
+									<small>Tasks completed</small>
+								</div>
+								<div>
+									<strong>
+										{store.goals.filter((g) => g.verified).length}
+									</strong>
+									<small>Outputs verified</small>
+								</div>
+							</div>
+							<Section title="Your reflection" />
+							<textarea
+								className="big-input"
+								onChange={(e) =>
+									setStore((s) => ({
+										...s,
+										reviews: { ...s.reviews, [start]: e.target.value },
+									}))
+								}
+								placeholder="What did you learn? What was difficult? What will you do next week?"
+								value={store.reviews[start] || ""}
+							/>
+							<small className="muted">
+								Saved automatically to your account.
+							</small>
+						</>
+					)}
+				</div>
+			</main>
+			{task && (
+				<div
+					className="overlay"
+					onMouseDown={(e) => {
+						if (e.target === e.currentTarget) {
+							setActiveTask("");
+						}
+					}}
+				>
+					<section className="drawer">
+						<div className="drawer-head">
+							<small>TASK DETAILS</small>
+							<button aria-label="Close" onClick={() => setActiveTask("")}>
+								×
+							</button>
+						</div>
+						<div className="drawer-title">
+							<button className="check" onClick={() => complete(task)}>
+								{task.done ? "✓" : ""}
+							</button>
+							<h2>{task.title}</h2>
+						</div>
+						<p>{task.description}</p>
+						<div className="muted">{goal?.title || "Personal task"}</div>
+						{notice && <p className="notice">{notice}</p>}
+						<Section title="Study sessions" />
+						{task.sessions.map((s) => (
+							<div className="session" key={s.id}>
+								{s.date} · {s.start}–{s.end}
+								{s.end <= s.start ? " (+1 day)" : ""}
+								<button
+									onClick={() =>
+										editTask(task.id, (t) => ({
+											...t,
+											sessions: t.sessions.filter((item) => item.id !== s.id),
+										}))
+									}
+								>
+									×
+								</button>
+							</div>
+						))}
+						<SessionAdd
+							add={(session) =>
+								editTask(task.id, (t) => ({
+									...t,
+									sessions: [...t.sessions, session],
+								}))
+							}
+						/>
+						<Section title="Reflection" />
+						<textarea
+							className="big-input"
+							onChange={(e) =>
+								editTask(task.id, (t) => ({ ...t, reflection: e.target.value }))
+							}
+							placeholder="What did you understand, try, or get stuck on?"
+							value={task.reflection}
+						/>
+						<small className="muted">
+							Required before completing the task.
+						</small>
+						{goal && youtubeId(goal.youtube) && (
+							<>
+								<Section title="Goal video" />
+								<div className="video">
+									<div id="video-player" />
+								</div>
+								<div className="video-footer">
+									<span>
+										Resume near{" "}
+										{Math.floor((store.positions[goal.id] || 0) / 60)}:
+										{String((store.positions[goal.id] || 0) % 60).padStart(
+											2,
+											"0"
+										)}
+									</span>
+									<a href={goal.youtube} rel="noreferrer" target="_blank">
+										Open on YouTube ↗
+									</a>
+								</div>
+								<small className="muted">
+									Watching does not complete the task or goal.
+								</small>
+							</>
+						)}
+					</section>
+				</div>
+			)}
+			{dialog === "goal" && (
+				<GoalDialog
+					close={() => setDialog(null)}
+					create={(g) => {
+						setStore((s) => ({ ...s, goals: [...s.goals, g] }));
+						setActiveGoal(g.id);
+						setView("goals");
+						setDialog(null);
+					}}
+				/>
+			)}
+			{dialog === "task" && (
+				<TaskDialog
+					close={() => setDialog(null)}
+					create={(t) => {
+						setStore((s) => ({ ...s, tasks: [...s.tasks, t] }));
+						setDialog(null);
+					}}
+					goals={store.goals}
+					selected={activeGoal}
+				/>
+			)}
+		</div>
+	);
+}
+
+function Heading({
+	eyebrow,
+	title,
+	subtitle,
+}: {
+	eyebrow: string;
+	title: string;
+	subtitle: string;
+}) {
+	return (
+		<div className="heading">
+			<small>{eyebrow}</small>
+			<h1>
+				{title}
+				<span>.</span>
+			</h1>
+			<p>{subtitle}</p>
+		</div>
+	);
+}
+function Section({ title, detail }: { title: string; detail?: string }) {
+	return (
+		<div className="section-title">
+			<h2>{title}</h2>
+			<span>{detail}</span>
+		</div>
+	);
+}
+function Empty({
+	text,
+	action,
+	click,
+}: {
+	text: string;
+	action: string;
+	click: () => void;
+}) {
+	return (
+		<div className="empty">
+			<div>✳</div>
+			<h3>A clear space to begin</h3>
+			<p>{text}</p>
+			<button onClick={click}>＋ {action}</button>
+		</div>
+	);
+}
+function TaskList({
+	tasks,
+	goals,
+	date,
+	open,
+	complete,
+	add,
+	compact = false,
+}: {
+	tasks: Task[];
+	goals: Goal[];
+	date?: string;
+	open: (id: string) => void;
+	complete: (task: Task) => void;
+	add: () => void;
+	compact?: boolean;
+}) {
+	return (
+		<div className="tasks">
+			{tasks.map((t) => {
+				const session =
+					t.sessions.find((s) => s.date === date) || t.sessions[0];
+				return (
+					<div className={`task ${t.done ? "done" : ""}`} key={t.id}>
+						<button
+							aria-label={`Complete ${t.title}`}
+							className="check"
+							onClick={() => complete(t)}
+						>
+							{t.done ? "✓" : ""}
+						</button>
+						<button className="task-name" onClick={() => open(t.id)}>
+							<strong>{t.title}</strong>
+							<small>
+								{t.description ||
+									goals.find((g) => g.id === t.goalId)?.title ||
+									"Personal task"}
+							</small>
+						</button>
+						<time>
+							{session ? `${session.start}–${session.end}` : "Unscheduled"}
+						</time>
+					</div>
+				);
+			})}
+			{tasks.length === 0 &&
+				(compact ? (
+					<div className="quiet">No sessions planned</div>
+				) : (
+					<Empty
+						action="Add task"
+						click={add}
+						text="Schedule a learning task and it will appear here."
+					/>
+				))}
+		</div>
+	);
+}
+function Inline({
+	placeholder,
+	add,
+}: {
+	placeholder: string;
+	add: (value: string) => void;
+}) {
+	const [value, setValue] = useState("");
+	return (
+		<form
+			className="inline"
+			onSubmit={(e) => {
+				e.preventDefault();
+				if (value.trim()) {
+					add(value.trim());
+					setValue("");
+				}
+			}}
+		>
+			<span>＋</span>
+			<input
+				aria-label={placeholder}
+				onChange={(e) => setValue(e.target.value)}
+				placeholder={placeholder}
+				value={value}
+			/>
+		</form>
+	);
+}
+function SessionAdd({ add }: { add: (session: Session) => void }) {
+	const [date, setDate] = useState(day());
+	const [start, setStart] = useState("09:00");
+	const [end, setEnd] = useState("10:00");
+	return (
+		<form
+			className="session-add"
+			onSubmit={(e) => {
+				e.preventDefault();
+				add({ id: uid(), date, start, end });
+			}}
+		>
+			<input
+				aria-label="Session date"
+				onChange={(e) => setDate(e.target.value)}
+				type="date"
+				value={date}
+			/>
+			<input
+				aria-label="Start time"
+				onChange={(e) => setStart(e.target.value)}
+				type="time"
+				value={start}
+			/>
+			<input
+				aria-label="End time"
+				onChange={(e) => setEnd(e.target.value)}
+				type="time"
+				value={end}
+			/>
+			<button aria-label="Add session">＋</button>
+		</form>
+	);
+}
+function GoalDialog({
+	close,
+	create,
+}: {
+	close: () => void;
+	create: (g: Goal) => void;
+}) {
+	const [title, setTitle] = useState("");
+	const [horizon, setHorizon] = useState("weekly");
+	const [deadline, setDeadline] = useState("");
+	const [output, setOutput] = useState("");
+	const [youtube, setYoutube] = useState("");
+	return (
+		<div
+			className="modal-layer"
+			onMouseDown={(e) => {
+				if (e.target === e.currentTarget) {
+					close();
+				}
+			}}
+		>
+			<form
+				className="modal"
+				onSubmit={(e) => {
+					e.preventDefault();
+					create({
+						id: uid(),
+						title: title.trim(),
+						horizon,
+						deadline,
+						output,
+						youtube,
+						verified: false,
+						milestones: [],
+					});
+				}}
+			>
+				<div className="modal-top">
+					<small>NEW LEARNING GOAL</small>
+					<button onClick={close} type="button">
+						×
+					</button>
+				</div>
+				<h2>What are you working toward?</h2>
+				<label>
+					Goal name
+					<input
+						autoFocus
+						onChange={(e) => setTitle(e.target.value)}
+						placeholder="Build a simple Rust CLI"
+						required
+						value={title}
+					/>
+				</label>
+				<div className="grid">
+					<label>
+						Time horizon
+						<select
+							onChange={(e) => setHorizon(e.target.value)}
+							value={horizon}
+						>
+							<option value="weekly">Weekly</option>
+							<option value="monthly">Monthly</option>
+							<option value="yearly">Yearly</option>
+							<option value="custom">Custom</option>
+						</select>
+					</label>
+					<label>
+						Goal deadline
+						<input
+							onChange={(e) => setDeadline(e.target.value)}
+							type="date"
+							value={deadline}
+						/>
+					</label>
+				</div>
+				<label>
+					Learning output
+					<textarea
+						onChange={(e) => setOutput(e.target.value)}
+						placeholder="What will you make or demonstrate?"
+						value={output}
+					/>
+				</label>
+				<label>
+					YouTube video (optional)
+					<input
+						onChange={(e) => setYoutube(e.target.value)}
+						placeholder="https://www.youtube.com/watch?v=..."
+						type="url"
+						value={youtube}
+					/>
+				</label>
+				<div className="actions">
+					<button onClick={close} type="button">
+						Cancel
+					</button>
+					<button className="primary">Create goal</button>
+				</div>
+			</form>
+		</div>
+	);
+}
+function TaskDialog({
+	goals,
+	selected,
+	close,
+	create,
+}: {
+	goals: Goal[];
+	selected: string;
+	close: () => void;
+	create: (t: Task) => void;
+}) {
+	const [title, setTitle] = useState("");
+	const [description, setDescription] = useState("");
+	const [goalId, setGoalId] = useState(selected || "");
+	const [milestoneId, setMilestoneId] = useState("");
+	const [date, setDate] = useState(day());
+	const [start, setStart] = useState("09:00");
+	const [end, setEnd] = useState("10:00");
+	const goal = goals.find((g) => g.id === goalId);
+	return (
+		<div
+			className="modal-layer"
+			onMouseDown={(e) => {
+				if (e.target === e.currentTarget) {
+					close();
+				}
+			}}
+		>
+			<form
+				className="modal"
+				onSubmit={(e) => {
+					e.preventDefault();
+					create({
+						id: uid(),
+						title: title.trim(),
+						description,
+						goalId,
+						milestoneId,
+						reflection: "",
+						done: false,
+						sessions: [{ id: uid(), date, start, end }],
+					});
+				}}
+			>
+				<div className="modal-top">
+					<small>NEW LEARNING TASK</small>
+					<button onClick={close} type="button">
+						×
+					</button>
+				</div>
+				<h2>Plan your next session.</h2>
+				<label>
+					Task name
+					<input
+						autoFocus
+						onChange={(e) => setTitle(e.target.value)}
+						placeholder="Learn Rust ownership"
+						required
+						value={title}
+					/>
+				</label>
+				<label>
+					What will you do?
+					<textarea
+						onChange={(e) => setDescription(e.target.value)}
+						placeholder="Give this session a specific focus"
+						value={description}
+					/>
+				</label>
+				<div className="grid">
+					<label>
+						Goal
+						<select
+							onChange={(e) => {
+								setGoalId(e.target.value);
+								setMilestoneId("");
+							}}
+							value={goalId}
+						>
+							<option value="">No goal</option>
+							{goals.map((g) => (
+								<option key={g.id} value={g.id}>
+									{g.title}
+								</option>
+							))}
+						</select>
+					</label>
+					<label>
+						Milestone
+						<select
+							onChange={(e) => setMilestoneId(e.target.value)}
+							value={milestoneId}
+						>
+							<option value="">No milestone</option>
+							{goal?.milestones.map((m) => (
+								<option key={m.id} value={m.id}>
+									{m.title}
+								</option>
+							))}
+						</select>
+					</label>
+				</div>
+				<div className="three grid">
+					<label>
+						Date
+						<input
+							onChange={(e) => setDate(e.target.value)}
+							required
+							type="date"
+							value={date}
+						/>
+					</label>
+					<label>
+						Start
+						<input
+							onChange={(e) => setStart(e.target.value)}
+							required
+							type="time"
+							value={start}
+						/>
+					</label>
+					<label>
+						End
+						<input
+							onChange={(e) => setEnd(e.target.value)}
+							required
+							type="time"
+							value={end}
+						/>
+					</label>
+				</div>
+				<small className="muted">
+					Study time is separate from the goal deadline.
+				</small>
+				<div className="actions">
+					<button onClick={close} type="button">
+						Cancel
+					</button>
+					<button className="primary">Create task</button>
+				</div>
+			</form>
+		</div>
+	);
+}
+
+function Auth({
+	theme,
+	setTheme,
+	onSuccess,
+}: {
+	theme: string;
+	setTheme: (value: string) => void;
+	onSuccess: (user: { id: string; email: string }) => Promise<void>;
+}) {
+	const [mode, setMode] = useState<"login" | "register">("register");
+	const [email, setEmail] = useState("");
+	const [password, setPassword] = useState("");
+	const [error, setError] = useState("");
+	const [busy, setBusy] = useState(false);
+	return (
+		<div className={`app ${theme} auth-page`}>
+			<div className="auth-card">
+				<div className="brand">
+					<span className="brand-icon">✓</span>do-it
+					<span className="coral">.</span>
+				</div>
+				<small className="auth-eyebrow">YOUR PERSONAL LEARNING SPACE</small>
+				<h1>
+					{mode === "register" ? "Make progress visible." : "Welcome back."}
+				</h1>
+				<p>
+					Plan focused sessions, reflect on what you learn, and finish with
+					something you made.
+				</p>
+				<form
+					onSubmit={async (event) => {
+						event.preventDefault();
+						setBusy(true);
+						setError("");
+						try {
+							const user =
+								mode === "register"
+									? await register({ data: { email, password } })
+									: await login({ data: { email, password } });
+							await onSuccess(user);
+						} catch (cause) {
+							setError(
+								cause instanceof Error ? cause.message : "Could not sign in."
+							);
+						} finally {
+							setBusy(false);
+						}
+					}}
+				>
+					<label>
+						Email
+						<input
+							autoComplete="email"
+							onChange={(event) => setEmail(event.target.value)}
+							placeholder="you@example.com"
+							required
+							type="email"
+							value={email}
+						/>
+					</label>
+					<label>
+						Password
+						<input
+							autoComplete={
+								mode === "register" ? "new-password" : "current-password"
+							}
+							minLength={mode === "register" ? 12 : 1}
+							onChange={(event) => setPassword(event.target.value)}
+							placeholder={
+								mode === "register" ? "At least 12 characters" : "Your password"
+							}
+							required
+							type="password"
+							value={password}
+						/>
+					</label>
+					{error && <div className="notice">{error}</div>}
+					<button className="primary" disabled={busy}>
+						{busy
+							? "Please wait…"
+							: mode === "register"
+								? "Create account"
+								: "Sign in"}
+					</button>
+				</form>
+				<div className="auth-switch">
+					{mode === "register" ? "Already have an account?" : "New to Do-it?"}{" "}
+					<button
+						onClick={() => {
+							setMode(mode === "register" ? "login" : "register");
+							setError("");
+						}}
+					>
+						{mode === "register" ? "Sign in" : "Create account"}
+					</button>
+				</div>
+				<button
+					className="theme-auth"
+					onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+				>
+					{theme === "dark" ? "☼ Light mode" : "☾ Dark mode"}
+				</button>
+			</div>
+		</div>
+	);
+}
