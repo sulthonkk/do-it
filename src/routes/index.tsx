@@ -62,16 +62,28 @@ const shift = (date: Date, n: number) => {
 	result.setDate(result.getDate() + n);
 	return result;
 };
+const youtubeVideoId = /^[a-zA-Z0-9_-]{11}$/u;
 const youtubeId = (url: string) => {
 	try {
 		const u = new URL(url);
-		if (u.hostname === "youtu.be") {
-			return u.pathname.slice(1);
+		if (!(u.protocol === "https:" || u.protocol === "http:")) {
+			return "";
 		}
-		if (u.hostname.endsWith("youtube.com")) {
-			return u.searchParams.get("v") || "";
+		const hostname = u.hostname.toLowerCase();
+		const host = hostname.startsWith("www.") ? hostname.slice(4) : hostname;
+		let id = "";
+		if (host === "youtu.be") {
+			id = u.pathname.split("/")[1] || "";
+		} else if (host === "youtube.com" || host.endsWith(".youtube.com")) {
+			id = u.searchParams.get("v") || "";
+			if (
+				!id &&
+				["shorts", "live", "embed"].includes(u.pathname.split("/")[1])
+			) {
+				id = u.pathname.split("/")[2] || "";
+			}
 		}
-		return "";
+		return youtubeVideoId.test(id) ? id : "";
 	} catch {
 		return "";
 	}
@@ -513,6 +525,13 @@ function App() {
 									/>{" "}
 									I made the learning output and verified it myself
 								</label>
+								<GoalVideoEditor
+									key={goal.id}
+									onSave={(youtube) =>
+										editGoal(goal.id, (current) => ({ ...current, youtube }))
+									}
+									url={goal.youtube}
+								/>
 								<Section title="Milestones & steps" />
 								{goal.milestones.map((m) => (
 									<div className="milestone" key={m.id}>
@@ -677,6 +696,34 @@ function App() {
 						<p>{task.description}</p>
 						<div className="muted">{goal?.title || "Personal task"}</div>
 						{notice ? <p className="notice">{notice}</p> : null}
+						{goal && youtubeId(goal.youtube) && (
+							<>
+								<Section title="Watch goal video" />
+								<div className="video">
+									<div id="video-player" />
+								</div>
+								<div className="video-footer">
+									<span>
+										Resume near{" "}
+										{Math.floor((store.positions[goal.id] || 0) / 60)}:
+										{String((store.positions[goal.id] || 0) % 60).padStart(
+											2,
+											"0"
+										)}
+									</span>
+									<a
+										href={goal.youtube}
+										rel="noopener noreferrer"
+										target="_blank"
+									>
+										Open on YouTube ↗
+									</a>
+								</div>
+								<small className="muted">
+									Watching does not complete the task or goal.
+								</small>
+							</>
+						)}
 						<Section title="Study sessions" />
 						{task.sessions.map((s) => (
 							<div className="session" key={s.id}>
@@ -715,30 +762,6 @@ function App() {
 						<small className="muted">
 							Required before completing the task.
 						</small>
-						{goal && youtubeId(goal.youtube) && (
-							<>
-								<Section title="Goal video" />
-								<div className="video">
-									<div id="video-player" />
-								</div>
-								<div className="video-footer">
-									<span>
-										Resume near{" "}
-										{Math.floor((store.positions[goal.id] || 0) / 60)}:
-										{String((store.positions[goal.id] || 0) % 60).padStart(
-											2,
-											"0"
-										)}
-									</span>
-									<a href={goal.youtube} rel="noreferrer" target="_blank">
-										Open on YouTube ↗
-									</a>
-								</div>
-								<small className="muted">
-									Watching does not complete the task or goal.
-								</small>
-							</>
-						)}
 					</section>
 				</div>
 			)}
@@ -869,6 +892,9 @@ function TaskList({
 								goals.find((g) => g.id === t.goalId)?.title ||
 								"Personal task"}
 						</small>
+						{goals.some(
+							(g) => g.id === t.goalId && Boolean(youtubeId(g.youtube))
+						) && <span className="video-tag">▶ Watch video</span>}
 					</button>
 					<time>
 						{session
@@ -890,6 +916,65 @@ function TaskList({
 		</div>
 	);
 }
+const GoalVideoEditor = ({
+	url,
+	onSave,
+}: {
+	url: string;
+	onSave: (url: string) => void;
+}) => {
+	const [value, setValue] = useState(url);
+	const [error, setError] = useState("");
+	return (
+		<section className="goal-video-editor">
+			<Section title="YouTube video" />
+			<p className="muted">
+				Paste a video link once. Every task linked to this goal resumes from the
+				last saved position.
+			</p>
+			<form
+				onSubmit={(event) => {
+					event.preventDefault();
+					const next = value.trim();
+					if (next && !youtubeId(next)) {
+						setError("Enter a valid YouTube video link.");
+						return;
+					}
+					setError("");
+					onSave(next);
+				}}
+			>
+				<label htmlFor="goal-youtube-url">Video URL</label>
+				<div className="goal-video-fields">
+					<input
+						id="goal-youtube-url"
+						onChange={(event) => {
+							setValue(event.target.value);
+							setError("");
+						}}
+						placeholder="https://www.youtube.com/watch?v=..."
+						type="url"
+						value={value}
+					/>
+					<button className="primary" type="submit">
+						Save video
+					</button>
+				</div>
+				{Boolean(error) && <small className="notice">{error}</small>}
+			</form>
+			{Boolean(url) && (
+				<p className="muted">
+					Open a linked task in Today or Next 7 Days to watch, or{" "}
+					<a href={url} rel="noopener noreferrer" target="_blank">
+						open on YouTube ↗
+					</a>
+					.
+				</p>
+			)}
+		</section>
+	);
+};
+
 function Inline({
 	placeholder,
 	add,
@@ -967,19 +1052,24 @@ function GoalDialog({
 	const [deadline, setDeadline] = useState("");
 	const [output, setOutput] = useState("");
 	const [youtube, setYoutube] = useState("");
+	const [videoError, setVideoError] = useState("");
 	return (
 		<div className="modal-layer">
 			<form
 				className="modal"
 				onSubmit={(e) => {
 					e.preventDefault();
+					if (youtube.trim() && !youtubeId(youtube.trim())) {
+						setVideoError("Enter a valid YouTube video link.");
+						return;
+					}
 					create({
 						id: uid(),
 						title: title.trim(),
 						horizon,
 						deadline,
 						output,
-						youtube,
+						youtube: youtube.trim(),
 						verified: false,
 						milestones: [],
 					});
@@ -1035,11 +1125,17 @@ function GoalDialog({
 				<label>
 					YouTube video (optional)
 					<input
-						onChange={(e) => setYoutube(e.target.value)}
+						onChange={(e) => {
+							setYoutube(e.target.value);
+							setVideoError("");
+						}}
 						placeholder="https://www.youtube.com/watch?v=..."
 						type="url"
 						value={youtube}
 					/>
+					{Boolean(videoError) && (
+						<small className="notice">{videoError}</small>
+					)}
 				</label>
 				<div className="actions">
 					<button onClick={close} type="button">
