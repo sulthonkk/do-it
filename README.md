@@ -1,8 +1,8 @@
 # Do-it
 
-A learning progress tracker built with TanStack Start, Bun, Cloudflare Workers, and D1. The interface is in English.
+Do-it is a web app for self-directed learning. Break learning goals into milestones, schedule study sessions, and write down what you learned. For example, you can split a three-hour Rust tutorial across a week and resume the video where you left off in your next session.
 
-The milestone checklist uses the free [AffectUI Progress Tracker](https://www.affectui.com/components/progress-tracker), retrieved through AffectUI's MCP endpoint and adapted to Do-it's coral design tokens and persisted goal state.
+Track each goal through milestones and checklist steps, keep study sessions separate from goal deadlines, and review your progress each week. Video watch progress, completed steps, and learning outputs are tracked separately so finishing a video does not automatically complete a goal.
 
 Live app: https://do-it.sulthonkk-do-it.workers.dev
 
