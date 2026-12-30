@@ -6,6 +6,10 @@ import {
 	getRequestHeader,
 	setCookie,
 } from "@tanstack/react-start/server";
+import {
+	minimumPasswordLength,
+	passwordLengthMessage,
+} from "../password-policy";
 
 interface DatabaseEnv {
 	DB: D1Database;
@@ -127,8 +131,8 @@ export const register = createServerFn({ method: "POST" })
 		if (!emailPattern.test(email)) {
 			throw new Error("Enter a valid email address.");
 		}
-		if (data.password.length < 12) {
-			throw new Error("Use at least 12 characters for your password.");
+		if (data.password.length < minimumPasswordLength) {
+			throw new Error(passwordLengthMessage);
 		}
 		const address = getRequestHeader("cf-connecting-ip") || "local";
 		await recordAttempt(`signup:${await sha256(address)}`, 5, signupWindowMs);

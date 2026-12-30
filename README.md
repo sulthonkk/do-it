@@ -14,7 +14,7 @@ bunx wrangler d1 migrations apply do-it --local
 bun run dev
 ```
 
-Open `http://localhost:3000`. Register with an email address and a password of at least 12 characters. Local development uses a local D1 database.
+Open `http://localhost:3000`. Register with an email address and a password of at least 8 characters. Local development uses a local D1 database.
 
 ## Deploy
 

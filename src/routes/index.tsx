@@ -1,15 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Auth } from "../components/auth";
+import { Landing } from "../components/landing";
 import { ProgressTracker } from "../components/ui/progress-tracker";
 import "../styles.css";
-import {
-	getAccount,
-	getDocument,
-	login,
-	logout,
-	register,
-	saveDocument,
-} from "../server/data";
+import { getAccount, getDocument, logout, saveDocument } from "../server/data";
 
 interface Step {
 	done: boolean;
@@ -102,10 +97,20 @@ const milestoneStatus = (milestone: Milestone) => {
 	return "Not started";
 };
 
-export const Route = createFileRoute("/")({ component: App });
+export const Route = createFileRoute("/")({
+	component: App,
+	validateSearch: (search): { auth?: "login" | "register" } => {
+		if (search.auth === "login" || search.auth === "register") {
+			return { auth: search.auth };
+		}
+		return {};
+	},
+});
 
 // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: this top-level screen coordinates the four product views
 function App() {
+	const { auth } = Route.useSearch();
+	const navigate = Route.useNavigate();
 	const [store, setStore] = useState<Store>(initial);
 	const [ready, setReady] = useState(false);
 	const [view, setView] = useState<"today" | "upcoming" | "goals" | "review">(
@@ -114,7 +119,7 @@ function App() {
 	const [activeGoal, setActiveGoal] = useState("");
 	const [activeTask, setActiveTask] = useState("");
 	const [dialog, setDialog] = useState<"goal" | "task" | null>(null);
-	const [theme, setTheme] = useState("dark");
+	const [theme, setTheme] = useState("light");
 	const [notice, setNotice] = useState("");
 	const [account, setAccount] = useState<{ id: string; email: string } | null>(
 		null
@@ -131,7 +136,9 @@ function App() {
 	const today = day();
 
 	useEffect(() => {
-		setTheme(localStorage.getItem("do-it-theme") || "dark");
+		if (localStorage.getItem("do-it-theme") === "dark") {
+			setTheme("dark");
+		}
 		getAccount()
 			.then(async (user) => {
 				if (user) {
@@ -295,14 +302,18 @@ function App() {
 	);
 	if (loading) {
 		return (
-			<div className={`app ${theme}`}>
+			<div className="app light">
 				<div className="auth-loading">Opening Do-it…</div>
 			</div>
 		);
 	}
 	if (!account) {
+		if (!auth) {
+			return <Landing />;
+		}
 		return (
 			<Auth
+				mode={auth}
 				onSuccess={async (user) => {
 					const row = await getDocument();
 					if (row) {
@@ -310,10 +321,9 @@ function App() {
 						setStore(JSON.parse(row.document));
 						setAccount(user);
 						setReady(true);
+						await navigate({ search: {}, replace: true });
 					}
 				}}
-				setTheme={setTheme}
-				theme={theme}
 			/>
 		);
 	}
@@ -322,7 +332,7 @@ function App() {
 			<aside className="sidebar">
 				<div className="brand">
 					<span className="brand-icon">✓</span>do-it
-					<span className="coral">.</span>
+					<span className="brand-accent">.</span>
 				</div>
 				<div className="nav-caption">WORKSPACE</div>
 				{(
@@ -685,6 +695,8 @@ function App() {
 						</div>
 						<div className="drawer-title">
 							<button
+								aria-label="Task completed"
+								aria-pressed={task.done}
 								className="check"
 								onClick={() => complete(task)}
 								type="button"
@@ -875,6 +887,7 @@ function TaskList({
 				>
 					<button
 						aria-label={`Complete ${t.title}`}
+						aria-pressed={t.done}
 						className="check"
 						onClick={() => complete(t)}
 						type="button"
@@ -1285,115 +1298,6 @@ function TaskDialog({
 					</button>
 				</div>
 			</form>
-		</div>
-	);
-}
-
-function Auth({
-	theme,
-	setTheme,
-	onSuccess,
-}: {
-	theme: string;
-	setTheme: (value: string) => void;
-	onSuccess: (user: { id: string; email: string }) => Promise<void>;
-}) {
-	const [mode, setMode] = useState<"login" | "register">("register");
-	const [email, setEmail] = useState("");
-	const [password, setPassword] = useState("");
-	const [error, setError] = useState("");
-	const [busy, setBusy] = useState(false);
-	let submitLabel = mode === "register" ? "Create account" : "Sign in";
-	if (busy) {
-		submitLabel = "Please wait…";
-	}
-	return (
-		<div className={`app ${theme} auth-page`}>
-			<div className="auth-card">
-				<div className="brand">
-					<span className="brand-icon">✓</span>do-it
-					<span className="coral">.</span>
-				</div>
-				<small className="auth-eyebrow">YOUR PERSONAL LEARNING SPACE</small>
-				<h1>
-					{mode === "register" ? "Make progress visible." : "Welcome back."}
-				</h1>
-				<p>
-					Plan focused sessions, reflect on what you learn, and finish with
-					something you made.
-				</p>
-				<form
-					onSubmit={async (event) => {
-						event.preventDefault();
-						setBusy(true);
-						setError("");
-						try {
-							const user =
-								mode === "register"
-									? await register({ data: { email, password } })
-									: await login({ data: { email, password } });
-							await onSuccess(user);
-						} catch (cause) {
-							setError(
-								cause instanceof Error ? cause.message : "Could not sign in."
-							);
-						} finally {
-							setBusy(false);
-						}
-					}}
-				>
-					<label>
-						Email
-						<input
-							autoComplete="email"
-							onChange={(event) => setEmail(event.target.value)}
-							placeholder="you@example.com"
-							required
-							type="email"
-							value={email}
-						/>
-					</label>
-					<label>
-						Password
-						<input
-							autoComplete={
-								mode === "register" ? "new-password" : "current-password"
-							}
-							minLength={mode === "register" ? 12 : 1}
-							onChange={(event) => setPassword(event.target.value)}
-							placeholder={
-								mode === "register" ? "At least 12 characters" : "Your password"
-							}
-							required
-							type="password"
-							value={password}
-						/>
-					</label>
-					{error ? <div className="notice">{error}</div> : null}
-					<button className="primary" disabled={busy} type="submit">
-						{submitLabel}
-					</button>
-				</form>
-				<div className="auth-switch">
-					{mode === "register" ? "Already have an account?" : "New to Do-it?"}{" "}
-					<button
-						onClick={() => {
-							setMode(mode === "register" ? "login" : "register");
-							setError("");
-						}}
-						type="button"
-					>
-						{mode === "register" ? "Sign in" : "Create account"}
-					</button>
-				</div>
-				<button
-					className="theme-auth"
-					onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-					type="button"
-				>
-					{theme === "dark" ? "☼ Light mode" : "☾ Dark mode"}
-				</button>
-			</div>
 		</div>
 	);
 }
