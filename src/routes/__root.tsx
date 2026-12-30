@@ -15,6 +15,11 @@ export const Route = createRootRoute({
 			{
 				title: "Do-it — Make progress visible",
 			},
+			{
+				name: "description",
+				content:
+					"Plan your study sessions, break learning goals into milestones, and review your progress each week with Do-it.",
+			},
 		],
 		links: [
 			{
