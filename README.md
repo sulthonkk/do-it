@@ -16,15 +16,30 @@ bun run dev
 
 Open `http://localhost:3000`. Register with an email address and a password of at least 8 characters. Local development uses a local D1 database.
 
-## Deploy
+## Deploy from main
 
-The remote D1 database is configured in `wrangler.jsonc`. Apply the migration remotely, then deploy:
+Connect the existing `do-it` Worker to `sulthonkk/do-it` in [Cloudflare Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/#connect-an-existing-worker). Set these options once under **Settings → Builds**.
+
+| Setting | Value |
+| --- | --- |
+| Production branch | `main` |
+| Build other branches | Off |
+| Root directory | Repository root |
+| Build command | `bun run build` |
+| Deploy command | `bun run wrangler deploy --keep-vars` |
+
+Once connected, each push to `main` builds the app and publishes it if the build succeeds. Check the commit and build logs under **Deployments** in Cloudflare.
+
+### Database changes and manual releases
+
+Automatic deployments leave the D1 schema unchanged. For a release that needs a new table or column, apply the backward-compatible migration before pushing the dependent code to `main`.
 
 ```bash
 bunx wrangler login
 bunx wrangler d1 migrations apply do-it --remote
-bun run deploy
 ```
+
+For a manual release, run `bun run deploy` from the intended commit.
 
 Run `bunx wrangler types` after changing the Wrangler configuration.
 
