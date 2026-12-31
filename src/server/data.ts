@@ -235,7 +235,7 @@ export const saveDocument = createServerFn({ method: "POST" })
 		}
 		const result = await db()
 			.prepare(
-				`${updateDocument} AND EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='snapshot_goal_event')`
+				`${updateDocument} AND EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='redact_deleted_goals')`
 			)
 			.bind(data.document, id, data.version)
 			.run();

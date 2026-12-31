@@ -1,10 +1,16 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { chaptersFor, eventQuery, matchesGoal, redirectGoal } from "./journey";
+import {
+	chaptersFor,
+	deleteGoal,
+	eventQuery,
+	matchesGoal,
+	redirectGoal,
+} from "./journey";
 import type { EventRow, Memory } from "./memories";
 import type { Goal, Store } from "./planner";
-import { initial, updateDocument } from "./planner";
+import { initial, updateDocument, validateSave } from "./planner";
 
 const goal = (id: string): Goal => ({
 	id,
@@ -35,6 +41,7 @@ const setup = (legacy: Store = initial) => {
 		JSON.stringify(legacy),
 	]);
 	db.exec(readFileSync("migrations/0006_chapters.sql", "utf8"));
+	db.exec(readFileSync("migrations/0007_goal_deletion.sql", "utf8"));
 	const save = db.query(updateDocument);
 	let version = 0;
 	return {
@@ -226,5 +233,124 @@ test("backdated notes outside chapters never change boundaries", () => {
 	expect(result.between).toHaveLength(1);
 	expect(result.chapters[0].memories).toHaveLength(1);
 	expect(result.chapters).toHaveLength(2);
+	db.close();
+});
+
+test("permanent deletion keeps writing and removes only detached photos and automatic names", () => {
+	const { db, write, events } = setup();
+	write([a]);
+	write([changed, successor]);
+	db.exec(
+		"INSERT INTO private_images(id,user_id,jpeg) VALUES ('cover','u','x'),('shared','u','y')"
+	);
+	const store: Store = {
+		...initial,
+		goals: [
+			changed,
+			{ ...achieve(successor), coverId: "cover", resultId: "shared" },
+		],
+		positions: { Australia: 4, UK: 1 },
+		reviews: { week: "Review" },
+		tasks: [
+			{
+				id: "t",
+				title: "Task",
+				description: "",
+				done: true,
+				order: 1,
+				sessions: [],
+				reflection: "Keep",
+				reflectionGoalId: successor.id,
+				goalId: successor.id,
+				milestoneId: "m",
+			},
+		],
+		memories: [
+			{
+				id: "n",
+				date: "2026-01-01",
+				createdAt: "2026-01-01T00:00:00Z",
+				category: "A little win",
+				goalId: successor.id,
+				photoId: "shared",
+				text: "Note",
+				need: "",
+				alt: "",
+				lookingBack: [],
+			},
+		],
+	};
+	const save = db.query(updateDocument);
+	save.run(JSON.stringify(store), "u", 2);
+	const next = deleteGoal(store, successor.id);
+	const { document } = validateSave({
+		document: JSON.stringify(next),
+		accountId: "u",
+		version: 3,
+	});
+	expect(save.run(document, "u", 2).changes).toBe(0);
+	expect(db.query("SELECT count(*) FROM private_images").values()).toEqual([
+		[2],
+	]);
+	expect(save.run(document, "u", 3).changes).toBe(1);
+	expect(db.query("SELECT id FROM private_images").values()).toEqual([
+		["shared"],
+	]);
+	expect(
+		events().some(
+			(e) =>
+				e.title === successor.title || e.destinationTitle === successor.title
+		)
+	).toBe(false);
+	expect(next.positions).toEqual({ UK: 1 });
+	expect(next.reviews).toEqual(store.reviews);
+	expect(next.tasks[0]).toMatchObject({
+		goalId: "",
+		milestoneId: "",
+		reflection: "Keep",
+	});
+	expect(next.tasks[0].reflectionGoalId).toBeUndefined();
+	expect(next.memories?.[0]).toMatchObject({
+		text: "Note",
+		photoId: "shared",
+		goalId: "",
+	});
+	expect(deleteGoal(next, successor.id)).toBe(next);
+	db.close();
+});
+
+test("deleting the last active goal closes its chapter without erasing other accounts", () => {
+	const { db, write, events } = setup();
+	write([a]);
+	db.exec(
+		"INSERT INTO users(id,email,password_hash,password_salt) VALUES ('v','v','x','y'); INSERT INTO planner_events(user_id,version,kind,entity_id,goal_title) VALUES ('v',1,'other','UK','Private')"
+	);
+	write([]);
+	expect(build(events())[0].end).toBeTruthy();
+	expect(events().every((e) => e.title === null)).toBe(true);
+	expect(
+		db.query("SELECT goal_title FROM planner_events WHERE user_id='v'").values()
+	).toEqual([["Private"]]);
+	db.close();
+});
+
+test("long journey keeps every event once across six months of inactivity", () => {
+	const { db, write, events } = setup();
+	write([a]);
+	const [first] = events();
+	const rows = Array.from({ length: 5000 }, (_, i) => ({
+		...first,
+		sequence: i + 2,
+		actionId: String(i),
+		kind: "milestone.practiced",
+		occurred: "2027-07-01T00:00:00Z",
+	}));
+	const chapters = build([
+		{ ...first, occurred: "2027-01-01T00:00:00Z" },
+		...rows,
+		...rows,
+	]);
+	expect(chapters).toHaveLength(1);
+	expect(chapters[0].events).toHaveLength(5001);
 	db.close();
 });

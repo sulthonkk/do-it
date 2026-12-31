@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import type { Direction } from "../journey";
-import { redirectGoal } from "../journey";
+import { deleteGoal, redirectGoal } from "../journey";
 import type { Goal, Store } from "../planner";
 import { Cover, sendPhoto } from "./goal-board";
 
@@ -8,6 +8,7 @@ interface Props {
 	account: string;
 	apply: (next: Store | ((current: Store) => Store)) => void;
 	goal: Goal;
+	onDeleted: () => void;
 	open: (id: string) => void;
 	store: Store;
 }
@@ -184,7 +185,49 @@ const ResultPhoto = ({
 	);
 };
 
-export const GoalActions = ({ goal, store, apply, open, account }: Props) => {
+const DeleteGoal = ({ goal, confirm }: { goal: Goal; confirm: () => void }) => {
+	const dialog = useRef<HTMLDialogElement>(null);
+	return (
+		<>
+			<button onClick={() => dialog.current?.showModal()} type="button">
+				Delete goal
+			</button>
+			<dialog
+				aria-labelledby="delete-goal-title"
+				className="modal"
+				ref={dialog}
+			>
+				<h2 id="delete-goal-title">Delete {goal.title} permanently?</h2>
+				<p>
+					This removes the goal, milestones, video progress and unshared goal
+					photos. Its name disappears from automatic history. Any previous goal
+					pointing here becomes released.
+				</p>
+				<p>
+					Tasks and memories stay without this link. Reflections and weekly
+					reviews are kept. This cannot be undone.
+				</p>
+				<div className="actions">
+					<button onClick={() => dialog.current?.close()} type="button">
+						Cancel
+					</button>
+					<button onClick={confirm} type="button">
+						Delete permanently
+					</button>
+				</div>
+			</dialog>
+		</>
+	);
+};
+
+export const GoalActions = ({
+	goal,
+	store,
+	apply,
+	open,
+	account,
+	onDeleted,
+}: Props) => {
 	const dialog = useRef<HTMLDialogElement>(null);
 	const [direction, setDirection] = useState(false);
 	const predecessor = store.goals.find((g) => g.successorId === goal.id);
@@ -202,6 +245,13 @@ export const GoalActions = ({ goal, store, apply, open, account }: Props) => {
 	};
 	return (
 		<div className="goal-actions">
+			<DeleteGoal
+				confirm={() => {
+					apply((current) => deleteGoal(current, goal.id));
+					onDeleted();
+				}}
+				goal={goal}
+			/>
 			{goal.status === "active" ? (
 				<>
 					<button onClick={() => status("paused")} type="button">

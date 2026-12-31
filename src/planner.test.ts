@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { initial, migrate, updateDocument, validateSave } from "./planner";
 
 const empty = { tasks: [], goals: [], positions: {}, reviews: {} };
@@ -117,5 +117,50 @@ test("two tabs, history rollback and restoring original bytes", () => {
 		"UPDATE user_data SET document=(SELECT document FROM planner_backups WHERE user_id='u'),version=version+1 WHERE user_id='u'"
 	);
 	expect(read()).toEqual({ document: original, version: 3 });
+	db.close();
+});
+
+test("upgrade and recover a legacy account in isolation without reverting newer writes", () => {
+	const db = new Database(":memory:");
+	const [first, ...rest] = readdirSync("migrations")
+		.filter((name) => name.endsWith(".sql"))
+		.sort();
+	const apply = (name: string) =>
+		db.exec(readFileSync(`migrations/${name}`, "utf8"));
+	apply(first);
+	db.exec(
+		"INSERT INTO users(id,email,password_hash,password_salt) VALUES ('u','a','x','y')"
+	);
+	const original = JSON.stringify(legacy);
+	db.run("INSERT INTO user_data(user_id,document) VALUES ('u',?)", [original]);
+	for (const file of rest) {
+		apply(file);
+	}
+	const save = db.query(updateDocument);
+	expect(save.run(JSON.stringify(migrated), "u", 0).changes).toBe(1);
+	const newer = JSON.stringify({
+		...migrated,
+		reviews: { week: "new writing" },
+	});
+	expect(save.run(newer, "u", 1).changes).toBe(1);
+	const restored = new Database(":memory:");
+	restored.exec("CREATE TABLE recovery (document TEXT NOT NULL)");
+	const backup = db
+		.query<{ document: string }, []>(
+			"SELECT document FROM planner_backups WHERE user_id='u'"
+		)
+		.get();
+	if (!backup) {
+		throw new Error("Missing migration backup");
+	}
+	restored.run("INSERT INTO recovery VALUES (?)", [backup.document]);
+	expect(restored.query("SELECT document FROM recovery").values()).toEqual([
+		[original],
+	]);
+	expect(save.run(backup.document, "u", 0).changes).toBe(0);
+	expect(db.query("SELECT document FROM user_data").values()).toEqual([
+		[newer],
+	]);
+	restored.close();
 	db.close();
 });

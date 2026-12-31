@@ -576,6 +576,10 @@ function App() {
 									}}
 									goal={goal}
 									key={`actions-${goal.id}`}
+									onDeleted={() => {
+										setActiveGoal("");
+										navigateTab("today");
+									}}
 									open={setActiveGoal}
 									store={store}
 								/>

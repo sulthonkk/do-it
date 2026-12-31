@@ -2,6 +2,35 @@ import type { EventRow, Memory } from "./memories";
 import type { Goal, Store } from "./planner";
 import { day } from "./planner";
 
+export const deleteGoal = (store: Store, id: string): Store => {
+	if (!store.goals.some((g) => g.id === id)) {
+		return store;
+	}
+	const positions = { ...store.positions };
+	delete positions[id];
+	return {
+		...store,
+		positions,
+		goals: store.goals
+			.filter((g) => g.id !== id)
+			.map((g) =>
+				g.successorId === id
+					? { ...g, status: "released", successorId: undefined }
+					: g
+			),
+		tasks: store.tasks.map((t) => ({
+			...t,
+			goalId: t.goalId === id ? "" : t.goalId,
+			milestoneId: t.goalId === id ? "" : t.milestoneId,
+			reflectionGoalId:
+				t.reflectionGoalId === id ? undefined : t.reflectionGoalId,
+		})),
+		memories: store.memories?.map((m) =>
+			m.goalId === id ? { ...m, goalId: "" } : m
+		),
+	};
+};
+
 export const eventQuery = `SELECT sequence,event_id AS actionId,kind,occurred_at AS occurred,
  CASE WHEN kind='milestone.practiced' THEN next_value ELSE entity_id END AS goalId,
  next_value AS value, previous_value AS previous, active_after AS activeAfter, goal_title AS title,
