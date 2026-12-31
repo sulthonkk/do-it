@@ -15,3 +15,34 @@ dist-ssr
 .vinxi
 __unconfig*
 todos.json
+
+# Internal product planning, agent instructions and design notes
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+.agents/
+.codex/
+.claude/
+.cursor/
+*.md
+*.mdx
+!README.md
+!LICENSE.md
+!CONTRIBUTING.md
+!SECURITY.md
+!CODE_OF_CONDUCT.md
+!CHANGELOG.md
+!NOTICE.md
+/docs/
+
+# Editable designs, exports and mockups (keep shipped public assets)
+*.pen
+*.fig
+/design/
+/designs/
+/mockups/
+/wireframes/
+/do-it-preview/
+/do-it-home-preview.html
+/generated.png
+/generated-*.png
