@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { memorySchema } from "./memories";
 
 export const day = (date = new Date(), timeZone?: string) =>
 	new Intl.DateTimeFormat("sv-SE", { timeZone }).format(date);
@@ -67,6 +68,7 @@ const zone = id.refine((value) => {
 });
 export const schema = legacy.extend({
 	schemaVersion: z.literal(1),
+	memories: z.array(memorySchema).refine(unique).optional(),
 	boardCollapsed: z.boolean().optional(),
 	timeZone: zone,
 	goals: z.array(goal).refine(unique),
@@ -127,7 +129,11 @@ export const validateSave = (input: {
 			accountId: id,
 		})
 		.parse(input);
-	schema.parse(JSON.parse(data.document));
+	const document = schema.parse(JSON.parse(data.document));
+	const ids = new Set(document.goals.map((g) => g.id));
+	if (document.memories?.some((m) => m.goalId && !ids.has(m.goalId))) {
+		throw new Error("Unknown goal.");
+	}
 	return data;
 };
 export const updateDocument =

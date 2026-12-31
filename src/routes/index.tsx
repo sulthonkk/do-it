@@ -1,8 +1,11 @@
 import { Cover, GoalBoard, GoalForm } from "../components/goal-board";
+import type { JournalProps } from "../components/memories";
+import { Memories } from "../components/memories";
 import { Month } from "../components/month";
 import type { Page } from "../components/phone";
 import { PhoneNav, tabs } from "../components/phone";
 import { writeReflection } from "../diary";
+import { replaceMemory } from "../memories";
 import "../phone.css";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
@@ -342,6 +345,26 @@ function App() {
 			/>
 		);
 	}
+	const journal: JournalProps = {
+		account: account.id,
+		store,
+		today,
+		revision,
+		save: (entry) => {
+			immediate.current = true;
+			setStore((current) => ({
+				...current,
+				memories: replaceMemory(current.memories ?? [], entry),
+			}));
+		},
+		remove: (id) => {
+			immediate.current = true;
+			setStore((current) => ({
+				...current,
+				memories: current.memories?.filter((entry) => entry.id !== id),
+			}));
+		},
+	};
 	return (
 		<div className={`app planner ${theme}`} data-menu={menu}>
 			<PhoneNav
@@ -522,6 +545,7 @@ function App() {
 							complete={complete}
 							date={selected || today}
 							filter={goalFilter}
+							journal={journal}
 							move={move}
 							open={setActiveTask}
 							revision={revision}
@@ -684,7 +708,8 @@ function App() {
 									goals={store.goals}
 									open={setActiveTask}
 									tasks={visible}
-								/>
+								/>{" "}
+								<Memories {...journal} goalId={goal.id} />
 							</>
 						) : (
 							<Empty
@@ -701,6 +726,7 @@ function App() {
 								title="Journey"
 							/>
 							<div className="journey-art" />
+							<Memories {...journal} />
 							<h2>Weekly review</h2>
 							<div className="stat-strip review-stats">
 								<div>

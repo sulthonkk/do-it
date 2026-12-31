@@ -61,6 +61,11 @@ export const diaryFor = (
 	for (const event of changes) {
 		mark(event.original, "Plan change");
 	}
+	for (const memory of store.memories ?? []) {
+		if (!filter || memory.goalId === filter) {
+			mark(memory.date, "Notes");
+		}
+	}
 	return {
 		...summarize(tasks, store.timeZone, date),
 		markers,

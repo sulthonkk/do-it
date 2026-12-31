@@ -233,7 +233,9 @@ export const saveDocument = createServerFn({ method: "POST" })
 			throw new Error("Account changed. Reload before saving.");
 		}
 		const result = await db()
-			.prepare(updateDocument)
+			.prepare(
+				`${updateDocument} AND EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='validate_memory_photo')`
+			)
 			.bind(data.document, id, data.version)
 			.run();
 		if (!result.meta.changes) {
@@ -294,5 +296,21 @@ export const readPlanChanges = createServerFn({ method: "POST" })
 			)
 			.bind(owner, `${data}-01`, `${data}-31`)
 			.all<import("../diary").Change>();
+		return results;
+	});
+
+export const readMilestones = createServerFn({ method: "POST" })
+	.validator((input: { account: string; revision: number }) => input)
+	.handler(async ({ data }) => {
+		const owner = await userId();
+		if (!owner || owner !== data.account) {
+			throw new Error("Sign in again.");
+		}
+		const { results } = await db()
+			.prepare(
+				"SELECT sequence,kind,occurred_at AS occurred, CASE WHEN kind='milestone.practiced' THEN next_value ELSE entity_id END AS goalId,next_value AS value FROM planner_events WHERE user_id=? AND kind IN ('goal.created','goal.status','milestone.practiced') ORDER BY sequence DESC"
+			)
+			.bind(owner)
+			.all<import("../memories").EventRow>();
 		return results;
 	});

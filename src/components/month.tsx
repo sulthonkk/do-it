@@ -15,6 +15,8 @@ import { diaryFor } from "../diary";
 import type { Store, Task } from "../planner";
 import { readPlanChanges } from "../server/data";
 import { orderControls } from "./agenda";
+import type { JournalProps } from "./memories";
+import { Memories } from "./memories";
 import "./month.css";
 
 interface Props {
@@ -22,6 +24,7 @@ interface Props {
 	complete: (task: Task) => void;
 	date: string;
 	filter: string;
+	journal: JournalProps;
 	move: (ids: string[], date?: string) => void;
 	open: (id: string) => void;
 	revision: number;
@@ -179,7 +182,8 @@ const Diary = ({
 						</div>
 					))}
 					<h3>Notes</h3>
-					{day.notes.length ? null : <p>No entries for this day</p>}
+					<Memories {...props.journal} date={date} goalId={props.filter} />
+					{day.notes.length > 0 ? <h3>Task reflections</h3> : null}
 					{day.notes.map((t) => (
 						<button
 							className="memory"

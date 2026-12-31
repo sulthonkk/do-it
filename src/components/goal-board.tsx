@@ -41,7 +41,7 @@ export const Cover = ({ goal }: { goal: Goal }) => {
 	);
 };
 
-const sendPhoto = async (file: File, account: string) => {
+export const sendPhoto = async (file: File, account: string) => {
 	if (
 		!["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
 		file.size > 5_000_000
