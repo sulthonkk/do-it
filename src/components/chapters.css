@@ -1,0 +1,95 @@
+.chapters,
+.goal-actions {
+	overflow-wrap: anywhere;
+}
+.chapters label,
+.goal-actions label {
+	display: grid;
+	gap: 8px;
+	margin: 14px 0;
+	font-size: 14px;
+	color: var(--sub);
+}
+.chapters select,
+.chapters input,
+.goal-actions input[type="file"] {
+	width: 100%;
+	padding: 11px;
+	font-size: 16px;
+	color: var(--text);
+	background: var(--panel2);
+	border: 1px solid var(--line);
+	border-radius: 12px;
+}
+.chapter {
+	padding: 22px 0;
+	border-bottom: 1px solid var(--line);
+}
+.chapter .goal-cover {
+	aspect-ratio: 3.5;
+	margin-bottom: 24px;
+}
+.chapter h2 {
+	margin: 10px 0;
+	font-size: 30px;
+}
+.chapter p,
+.event-line {
+	font-size: 15px;
+	line-height: 1.55;
+	color: var(--sub);
+}
+.chapter > small {
+	font-weight: 700;
+	color: var(--link);
+	letter-spacing: 0.05em;
+}
+.event-line {
+	padding: 16px 0;
+	margin-top: 14px;
+	border-top: 1px solid var(--line);
+}
+.weekly-link {
+	color: var(--link);
+}
+.chapter button:where(:not(.memory)),
+.goal-actions > button,
+.goal-actions section button {
+	padding: 11px 14px;
+	margin: 5px 6px 5px 0;
+	font-size: 14px;
+	font-weight: 600;
+	color: var(--link);
+	background: var(--highlight);
+	border: 0;
+	border-radius: 12px;
+}
+.goal-actions .transfer {
+	display: flex;
+	flex-direction: row;
+	gap: 10px;
+	align-items: center;
+	font-size: 15px;
+}
+.goal-actions .transfer input {
+	flex: none;
+	width: 20px;
+	height: 20px;
+}
+.goal-actions .actions {
+	flex-wrap: wrap;
+}
+.goal-actions section {
+	margin: 16px 0;
+}
+@media (max-width: 760px) {
+	.chapter .goal-cover {
+		aspect-ratio: 1.8;
+	}
+	.chapter h2 {
+		font-size: 26px;
+	}
+	.chapters {
+		padding-bottom: 8px;
+	}
+}

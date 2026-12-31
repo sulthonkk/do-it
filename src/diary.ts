@@ -15,6 +15,7 @@ export const writeReflection = (
 ): Task => ({
 	...task,
 	reflection,
+	reflectionGoalId: reflection.trim() ? task.reflectionGoalId : undefined,
 	reflectionDate: reflection.trim()
 		? (task.reflectionDate ?? today)
 		: undefined,
@@ -26,6 +27,11 @@ export const diaryFor = (
 	date: string,
 	history: Change[]
 ) => {
+	const annotated = store.tasks.filter(
+		(t) =>
+			t.reflection.trim() &&
+			(!filter || filter === (t.reflectionGoalId ?? t.goalId))
+	);
 	const tasks = store.tasks.filter((t) => !filter || filter === t.goalId);
 	const goals = store.goals.filter((g) => !filter || filter === g.id);
 	const byId = new Map(tasks.map((t) => [t.id, t]));
@@ -51,9 +57,9 @@ export const diaryFor = (
 		if (task.completedAt && task.done) {
 			mark(local.format(new Date(task.completedAt)), "Completed");
 		}
-		if (task.reflection.trim()) {
-			mark(task.reflectionDate, "Notes");
-		}
+	}
+	for (const task of annotated) {
+		mark(task.reflectionDate, "Notes");
 	}
 	for (const g of goals) {
 		mark(g.deadline, "Deadline");
@@ -71,7 +77,7 @@ export const diaryFor = (
 		markers,
 		inbox: openOn(tasks),
 		deadlines: goals.filter((g) => g.deadline === date),
-		notes: tasks.filter(
+		notes: annotated.filter(
 			(t) => t.reflection.trim() && t.reflectionDate === date
 		),
 		changes: changes.filter((e) => e.original === date),

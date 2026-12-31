@@ -132,6 +132,8 @@ export const GoalForm = ({
 						status: goal?.status ?? "active",
 						verified: goal?.verified ?? false,
 						successorId: goal?.successorId,
+						reason: goal?.reason,
+						resultId: goal?.resultId,
 						coverId,
 						coverAlt: value("alt"),
 					});

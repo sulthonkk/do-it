@@ -1,15 +1,22 @@
 import { LockKeyhole, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { matchesGoal } from "../journey";
 import type { EventRow, Memory } from "../memories";
 import { categories, preview } from "../memories";
 import type { Store } from "../planner";
 import { day } from "../planner";
 import { readMilestones, readPhoto } from "../server/data";
+import { Chapters } from "./chapters";
 import { sendPhoto } from "./goal-board";
 import "./memories.css";
 
 export interface JournalProps {
 	account: string;
+	customize?: (
+		id: string,
+		title: string,
+		cover: NonNullable<Store["chapterStyles"]>[string]["cover"]
+	) => void;
 	date?: string;
 	goalId?: string;
 	remove: (id: string) => void;
@@ -369,6 +376,9 @@ const MemoryDialog = ({
 };
 
 const eventLabel = (event: EventRow) => {
+	if (event.destination) {
+		return `Changed direction to ${event.destinationTitle}`;
+	}
 	if (event.kind === "milestone.practiced") {
 		return "First milestone practice";
 	}
@@ -415,13 +425,14 @@ export const Memories = (props: JournalProps) => {
 		);
 	const automatic = events.filter(
 		(event) =>
-			(!goalId || event.goalId === goalId) &&
+			event.kind !== "journey.start" &&
+			matchesGoal(event, goalId ?? "") &&
 			(!date || day(new Date(event.occurred), store.timeZone) === date)
 	);
 	return (
 		<section className="journal">
 			<header>
-				<h3>Memories</h3>
+				<h3>{props.customize ? "Chapters" : "Memories"}</h3>
 				<button
 					className="primary"
 					onClick={() => setSelected("")}
@@ -430,31 +441,43 @@ export const Memories = (props: JournalProps) => {
 					Add memory
 				</button>
 			</header>
-			{entries.map((entry) => (
-				<button
-					className="memory"
-					key={entry.id}
-					onClick={() => setSelected(entry.id)}
-					type="button"
-				>
-					<small>
-						{entry.category === "A challenge" ? (
-							<LockKeyhole size={14} />
-						) : null}{" "}
-						{entry.category} · {entry.date}
-					</small>
-					<strong>{preview(entry)}</strong>
-				</button>
-			))}
+			{props.customize ? (
+				<Chapters
+					customize={props.customize}
+					entries={entries}
+					events={events}
+					open={setSelected}
+					store={store}
+				/>
+			) : (
+				entries.map((entry) => (
+					<button
+						className="memory"
+						key={entry.id}
+						onClick={() => setSelected(entry.id)}
+						type="button"
+					>
+						<small>
+							{entry.category === "A challenge" ? (
+								<LockKeyhole size={14} />
+							) : null}{" "}
+							{entry.category} · {entry.date}
+						</small>
+						<strong>{preview(entry)}</strong>
+					</button>
+				))
+			)}
 			{failed ? <p>Goal activity unavailable.</p> : null}
-			{automatic.length > 0 ? (
+			{!props.customize && automatic.length > 0 ? (
 				<details>
 					<summary>Automatic memories ({automatic.length})</summary>
 					{automatic.map((event) => (
 						<p key={event.sequence}>
 							{day(new Date(event.occurred), store.timeZone)} ·{" "}
 							{eventLabel(event)} ·{" "}
-							{store.goals.find((g) => g.id === event.goalId)?.title ?? "Goal"}
+							{event.title ??
+								store.goals.find((g) => g.id === event.goalId)?.title ??
+								"Goal"}
 						</p>
 					))}
 				</details>

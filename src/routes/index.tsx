@@ -1,3 +1,4 @@
+import { GoalActions } from "../components/goal-actions";
 import { Cover, GoalBoard, GoalForm } from "../components/goal-board";
 import type { JournalProps } from "../components/memories";
 import { Memories } from "../components/memories";
@@ -567,6 +568,17 @@ function App() {
 									Edit goal
 								</button>
 								<h1>{goal.title}</h1>
+								<GoalActions
+									account={account.id}
+									apply={(next) => {
+										immediate.current = true;
+										setStore(next);
+									}}
+									goal={goal}
+									key={`actions-${goal.id}`}
+									open={setActiveGoal}
+									store={store}
+								/>
 								<p>{goal.deadline}</p>
 								<Cover goal={goal} />
 								{goal.why ? (
@@ -583,9 +595,7 @@ function App() {
 								<div className="stat-strip">
 									<div>
 										<small>GOAL STATUS</small>
-										<strong>
-											{goal.verified ? "Achieved" : "In progress"}
-										</strong>
+										<strong>{goal.status}</strong>
 									</div>
 									<div>
 										<small>MILESTONES</small>
@@ -609,22 +619,35 @@ function App() {
 								<label className="verify">
 									<input
 										checked={goal.verified}
-										disabled={!(goal.verified || goal.output.trim())}
-										onChange={() =>
+										disabled={goal.status !== "active" || !goal.output.trim()}
+										onChange={() => {
+											immediate.current = true;
 											editGoal(goal.id, (g) => ({
 												...g,
-												verified: !g.verified,
-												status: g.verified ? "active" : "achieved",
-											}))
-										}
+												verified: true,
+												status: "achieved",
+											}));
+										}}
 										type="checkbox"
 									/>{" "}
-									I made the learning output and verified it myself
+									Mark as achieved · I made and verified this output
 								</label>
 								<GoalVideoEditor
 									key={goal.id}
 									onSave={(youtube) =>
-										editGoal(goal.id, (current) => ({ ...current, youtube }))
+										setStore((s) => {
+											const positions = { ...s.positions };
+											if (youtubeId(goal.youtube) !== youtubeId(youtube)) {
+												delete positions[goal.id];
+											}
+											return {
+												...s,
+												positions,
+												goals: s.goals.map((g) =>
+													g.id === goal.id ? { ...g, youtube } : g
+												),
+											};
+										})
 									}
 									url={goal.youtube}
 								/>
@@ -721,13 +744,30 @@ function App() {
 					{view === "review" && (
 						<>
 							<Heading
-								eyebrow={`MONDAY TO SUNDAY · ${start} — ${end}`}
-								subtitle="Notice what moved, then choose what matters next."
+								eyebrow="PERSONAL JOURNEY"
+								subtitle="Your story in chapters"
 								title="Journey"
 							/>
-							<div className="journey-art" />
-							<Memories {...journal} />
-							<h2>Weekly review</h2>
+							<a className="weekly-link" href="#weekly-review">
+								Weekly review ↓
+							</a>
+							<Memories
+								{...journal}
+								customize={(id, title, cover) => {
+									immediate.current = true;
+									setStore((s) => ({
+										...s,
+										chapterStyles: {
+											...s.chapterStyles,
+											[id]: { title, cover },
+										},
+									}));
+								}}
+							/>
+							<h2 id="weekly-review">Weekly review</h2>
+							<p>
+								{start} – {end}
+							</p>
 							<div className="stat-strip review-stats">
 								<div>
 									<strong>

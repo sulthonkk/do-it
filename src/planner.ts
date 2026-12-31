@@ -48,12 +48,15 @@ const goal = oldGoal
 		coverId: id.optional(),
 		coverAlt: text.optional(),
 		successorId: id.optional(),
+		reason: text.optional(),
+		resultId: id.optional(),
 	})
 	.refine((g) => g.verified === (g.status === "achieved"));
 const task = oldTask
 	.extend({
 		plannedDate: localDate.optional(),
 		reflectionDate: localDate.optional(),
+		reflectionGoalId: id.optional(),
 		completedAt: z.iso.datetime().optional(),
 		order: z.number().int().nonnegative(),
 	})
@@ -69,6 +72,15 @@ const zone = id.refine((value) => {
 export const schema = legacy.extend({
 	schemaVersion: z.literal(1),
 	memories: z.array(memorySchema).refine(unique).optional(),
+	chapterStyles: z
+		.record(
+			id,
+			z.strictObject({
+				title: text.max(120),
+				cover: z.enum(["auto", "valley", "lesson", "finished", "studies"]),
+			})
+		)
+		.optional(),
 	boardCollapsed: z.boolean().optional(),
 	timeZone: zone,
 	goals: z.array(goal).refine(unique),
@@ -131,6 +143,21 @@ export const validateSave = (input: {
 		.parse(input);
 	const document = schema.parse(JSON.parse(data.document));
 	const ids = new Set(document.goals.map((g) => g.id));
+	const targets = new Set<string>();
+	for (const item of document.goals) {
+		if (item.resultId && !item.verified) {
+			throw new Error("Verify your output before adding a photo.");
+		}
+		if (item.status === "changed") {
+			const next = item.successorId;
+			if (!next || next === item.id || !ids.has(next) || targets.has(next)) {
+				throw new Error("Invalid direction change.");
+			}
+			targets.add(next);
+		} else if (item.successorId) {
+			throw new Error("Unexpected successor.");
+		}
+	}
 	if (document.memories?.some((m) => m.goalId && !ids.has(m.goalId))) {
 		throw new Error("Unknown goal.");
 	}

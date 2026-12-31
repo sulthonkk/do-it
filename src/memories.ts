@@ -30,10 +30,16 @@ export const memorySchema = z
 	.refine((m) => m.category === "A challenge" || !m.need);
 export type Memory = z.infer<typeof memorySchema>;
 export interface EventRow {
+	actionId: string;
+	activeAfter: number | null;
+	destination: string | null;
+	destinationTitle: string | null;
 	goalId: string;
 	kind: string;
 	occurred: string;
+	previous: string | null;
 	sequence: number;
+	title: string | null;
 	value: string | null;
 }
 export const preview = (memory: Memory) => {

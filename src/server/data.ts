@@ -6,6 +6,7 @@ import {
 	getRequestHeader,
 	setCookie,
 } from "@tanstack/react-start/server";
+import { eventQuery } from "../journey";
 import {
 	minimumPasswordLength,
 	passwordLengthMessage,
@@ -234,7 +235,7 @@ export const saveDocument = createServerFn({ method: "POST" })
 		}
 		const result = await db()
 			.prepare(
-				`${updateDocument} AND EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='validate_memory_photo')`
+				`${updateDocument} AND EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='snapshot_goal_event')`
 			)
 			.bind(data.document, id, data.version)
 			.run();
@@ -307,9 +308,7 @@ export const readMilestones = createServerFn({ method: "POST" })
 			throw new Error("Sign in again.");
 		}
 		const { results } = await db()
-			.prepare(
-				"SELECT sequence,kind,occurred_at AS occurred, CASE WHEN kind='milestone.practiced' THEN next_value ELSE entity_id END AS goalId,next_value AS value FROM planner_events WHERE user_id=? AND kind IN ('goal.created','goal.status','milestone.practiced') ORDER BY sequence DESC"
-			)
+			.prepare(eventQuery)
 			.bind(owner)
 			.all<import("../memories").EventRow>();
 		return results;
