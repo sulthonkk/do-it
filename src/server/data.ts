@@ -271,3 +271,28 @@ export const readPhoto = createServerFn({ method: "POST" })
 			.bind(owner, data)
 			.first<string>("jpeg");
 	});
+
+export const readPlanChanges = createServerFn({ method: "POST" })
+	.validator((month: string) => {
+		if (
+			typeof month !== "string" ||
+			month.length !== 7 ||
+			Number.isNaN(Date.parse(`${month}-01`))
+		) {
+			throw new Error("Invalid month.");
+		}
+		return month;
+	})
+	.handler(async ({ data }) => {
+		const owner = await userId();
+		if (!owner) {
+			throw new Error("Please sign in.");
+		}
+		const { results } = await db()
+			.prepare(
+				"SELECT sequence,entity_id AS taskId,previous_value AS original,next_value AS destination,occurred_at AS occurred FROM planner_events WHERE user_id=? AND kind='task.plan' AND previous_value BETWEEN ? AND ? ORDER BY sequence DESC"
+			)
+			.bind(owner, `${data}-01`, `${data}-31`)
+			.all<import("../diary").Change>();
+		return results;
+	});

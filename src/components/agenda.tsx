@@ -118,6 +118,28 @@ const Backlog = ({
 };
 const label = (date: string, format: Intl.DateTimeFormatOptions) =>
 	new Date(date).toLocaleDateString("en-US", { ...format, timeZone: "UTC" });
+export const orderControls =
+	(sort: AgendaProps["sort"]) => (item: Task, index: number, total: number) =>
+		total > 1 ? (
+			<div className="sort-task">
+				<button
+					aria-label={`Move ${item.title} up`}
+					disabled={index === 0}
+					onClick={() => sort(item, -1)}
+					type="button"
+				>
+					↑
+				</button>
+				<button
+					aria-label={`Move ${item.title} down`}
+					disabled={index === total - 1}
+					onClick={() => sort(item, 1)}
+					type="button"
+				>
+					↓
+				</button>
+			</div>
+		) : null;
 export const Agenda = (props: AgendaProps) => {
 	const { store, today, selected, select, sort, open, complete } = props;
 	const { tasks, goals, timeZone } = store;
@@ -183,28 +205,7 @@ export const Agenda = (props: AgendaProps) => {
 			<TaskList
 				complete={complete}
 				completed={daily.completed}
-				controls={(item, index, total) =>
-					total > 1 ? (
-						<div className="sort-task">
-							<button
-								aria-label={`Move ${item.title} up`}
-								disabled={index === 0}
-								onClick={() => sort(item, -1)}
-								type="button"
-							>
-								↑
-							</button>
-							<button
-								aria-label={`Move ${item.title} down`}
-								disabled={index === total - 1}
-								onClick={() => sort(item, 1)}
-								type="button"
-							>
-								↓
-							</button>
-						</div>
-					) : null
-				}
+				controls={orderControls(sort)}
 				goals={goals}
 				open={open}
 				tasks={selected ? daily.planned : inbox}

@@ -1,0 +1,108 @@
+.calendar-title,
+.day-actions,
+.calendar-key,
+.calendar-layout .calendar-key span {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+}
+.calendar-title {
+	justify-content: space-between;
+	margin-bottom: 24px;
+}
+.calendar-title select,
+.day-actions select,
+.diary .reopen {
+	max-width: 50%;
+	min-height: 42px;
+	padding: 10px;
+	font-size: 14px;
+	color: var(--link);
+	background: var(--panel2);
+	border: 1px solid var(--line);
+	border-radius: 12px;
+}
+.calendar-layout {
+	display: grid;
+	grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr);
+	gap: 32px;
+}
+.calendar-layout .month {
+	gap: 6px 0;
+	margin: 20px 0 12px;
+}
+.planner .calendar-layout .month button {
+	display: grid;
+	gap: 5px;
+	place-content: center;
+	justify-items: center;
+	width: 100%;
+	min-width: 0;
+	height: 56px;
+	border-radius: 14px;
+}
+.calendar-layout .month span {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	min-height: 10px;
+}
+.calendar-key {
+	flex-wrap: wrap;
+	gap: 8px 12px;
+	font-size: 12px;
+	color: var(--muted);
+}
+.calendar-layout .calendar-key span {
+	gap: 4px;
+}
+.diary {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.diary h3 {
+	margin: 26px 0 6px;
+	font-size: 16px;
+}
+.diary p {
+	font-size: 14px;
+	color: var(--sub);
+}
+.diary .task {
+	padding: 10px 0;
+}
+.diary .task-name strong {
+	font-size: 15px;
+	font-weight: 500;
+}
+.diary .memory {
+	font-weight: 400;
+	line-height: 1.5;
+}
+@media (max-width: 1100px) {
+	.calendar-layout {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 10px;
+	}
+	.calendar-layout .board-head {
+		flex-wrap: wrap;
+	}
+	.planner .calendar-layout .month button {
+		height: 46px;
+	}
+	.calendar-title select {
+		max-width: 44%;
+	}
+	.calendar-layout .month {
+		margin-top: 12px;
+	}
+	.calendar-layout .month svg {
+		width: 8px;
+	}
+	.calendar-title {
+		margin-bottom: 12px;
+	}
+	.diary h2 {
+		font-size: 22px;
+	}
+}

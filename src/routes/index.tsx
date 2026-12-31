@@ -1,6 +1,8 @@
 import { Cover, GoalBoard, GoalForm } from "../components/goal-board";
+import { Month } from "../components/month";
 import type { Page } from "../components/phone";
-import { Month, PhoneNav, tabs } from "../components/phone";
+import { PhoneNav, tabs } from "../components/phone";
+import { writeReflection } from "../diary";
 import "../phone.css";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
@@ -102,6 +104,8 @@ function App() {
 	const goal = store.goals.find((g) => g.id === activeGoal);
 	const taskGoal = store.goals.find((g) => g.id === task?.goalId);
 	const today = useToday(store.timeZone);
+	const [goalFilter, setGoalFilter] = useState("");
+	const [revision, setRevision] = useState(0);
 	const [chosen, setChosen] = useState<string | null>(null);
 	const selected = chosen ?? today;
 	const select = (value: string) => setChosen(value === today ? null : value);
@@ -175,6 +179,7 @@ function App() {
 						},
 					});
 					saved.current = value;
+					setRevision(version.current);
 					setSaveError(false);
 				})
 				.catch(() => setSaveError(true));
@@ -294,11 +299,12 @@ function App() {
 		setView(page);
 		setMenu(false);
 		setActiveTask("");
-		if (page === "today") {
+		if (page === "calendar" && chosen === "") {
 			setChosen(null);
 		}
 		window.scrollTo(0, 0);
 	};
+	const quickGoal = view === "calendar" ? goalFilter : "";
 	const quickDate = {
 		calendar: selected || today,
 		goals: "",
@@ -363,7 +369,6 @@ function App() {
 						key={key}
 						onClick={() => {
 							navigateTab(key);
-							setChosen(null);
 							setActiveTask("");
 						}}
 						type="button"
@@ -416,6 +421,7 @@ function App() {
 							await logout();
 							setMenu(false);
 							setAccount(null);
+							setGoalFilter("");
 							setView("today");
 							setChosen(null);
 							setActiveGoal("");
@@ -512,10 +518,16 @@ function App() {
 					)}
 					{view === "calendar" ? (
 						<Month
+							add={() => setDialog("task")}
 							complete={complete}
 							date={selected || today}
+							filter={goalFilter}
+							move={move}
 							open={setActiveTask}
+							revision={revision}
 							select={select}
+							setFilter={setGoalFilter}
+							sort={sort}
 							store={store}
 							today={today}
 						/>
@@ -814,12 +826,10 @@ function App() {
 							<textarea
 								aria-label="Reflection"
 								className="big-input"
-								onChange={(e) =>
-									editTask(task.id, (t) => ({
-										...t,
-										reflection: e.target.value,
-									}))
-								}
+								onChange={(e) => {
+									const { value } = e.currentTarget;
+									editTask(task.id, (t) => writeReflection(t, value, today));
+								}}
 								placeholder="What did you understand, try, or get stuck on?"
 								value={task.reflection}
 							/>
@@ -852,6 +862,9 @@ function App() {
 				<QuickAdd
 					close={() => setDialog(null)}
 					create={(t) => {
+						if (view === "calendar" && goalFilter && t.goalId !== goalFilter) {
+							setGoalFilter("");
+						}
 						immediate.current = true;
 						setStore((s) => ({
 							...s,
@@ -869,7 +882,7 @@ function App() {
 						setDialog(null);
 					}}
 					date={quickDate}
-					goalId={view === "goals" ? activeGoal : ""}
+					goalId={view === "goals" ? activeGoal : quickGoal}
 					goals={store.goals}
 				/>
 			)}

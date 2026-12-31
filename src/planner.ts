@@ -52,6 +52,7 @@ const goal = oldGoal
 const task = oldTask
 	.extend({
 		plannedDate: localDate.optional(),
+		reflectionDate: localDate.optional(),
 		completedAt: z.iso.datetime().optional(),
 		order: z.number().int().nonnegative(),
 	})

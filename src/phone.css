@@ -193,10 +193,10 @@
 	border: none;
 	border-radius: 50%;
 }
-.month [aria-current="date"] {
+.planner .month [aria-current="date"] {
 	background: var(--highlight);
 }
-.month [aria-pressed="true"] {
+.planner .month [aria-pressed="true"] {
 	color: white;
 	background: var(--action);
 }
