@@ -3,16 +3,13 @@ import {
 	ArrowRight,
 	ArrowUpRight,
 	CalendarDays,
-	ChevronUp,
-	Circle,
-	CircleCheck,
 	CirclePlus,
 	House,
-	LockKeyhole,
 	Route,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import "./landing.css";
+import { DailyChecklist, Journey, Memory, Planner } from "./feature-demos";
 
 export const Brand = ({ compact = false }: { compact?: boolean }) => (
 	<Link className="public-brand" search={{}} to="/">
@@ -38,11 +35,6 @@ const goals = [
 	["Field journaling", "journal"],
 	["Trail sketches", "trail"],
 ] as const;
-const samples = [
-	"Paint a second layer of mist",
-	"Sketch the lakeshore",
-	"Mix two shades of pine green",
-];
 const Preview = () => (
 	<section aria-label="Try a sample checklist" className="sample-board">
 		<div className="sample-rail">
@@ -95,104 +87,11 @@ const Preview = () => (
 					</span>
 				))}
 			</div>
-			{samples.map((title) => (
-				<label className="sample-task" key={title}>
-					<input defaultChecked={title === samples.at(-1)} type="checkbox" />
-					<Circle />
-					<CircleCheck />
-					<span>{title}</span>
-				</label>
-			))}
+			<DailyChecklist />
 		</div>
 	</section>
 );
 
-const Planner = () => {
-	const [result, setResult] = useState("");
-	const [pick, setPick] = useState(false);
-	const [done, setDone] = useState(false);
-	return (
-		<div className="sample-plan">
-			<div className="plan-paper">
-				<strong aria-live="polite">{result || "From yesterday"}</strong>
-				<ChevronUp aria-hidden="true" />
-				<label className="sample-task">
-					<input
-						checked={done}
-						onChange={(e) => setDone(e.target.checked)}
-						type="checkbox"
-					/>
-					<Circle />
-					<CircleCheck />
-					<span>Sketch the lakeshore</span>
-				</label>
-				<small>Trail sketches</small>
-				<div className="sample-options">
-					{result || done ? (
-						<button
-							onClick={() => {
-								setResult("");
-								setDone(false);
-								setPick(false);
-							}}
-							type="button"
-						>
-							Reset demo
-						</button>
-					) : null}
-					{!(result || done || pick) && (
-						<>
-							<button onClick={() => setResult("Today")} type="button">
-								Move to today
-							</button>
-							<button onClick={() => setPick(true)} type="button">
-								Pick a date
-							</button>
-							<button onClick={() => setResult("Inbox")} type="button">
-								Plan later
-							</button>
-						</>
-					)}
-					{pick && !result && !done && (
-						<>
-							<input
-								aria-label="New task date"
-								onChange={(e) => {
-									if (e.target.value) {
-										setResult(e.target.value);
-									}
-								}}
-								type="date"
-							/>
-							<button onClick={() => setPick(false)} type="button">
-								Cancel
-							</button>
-						</>
-					)}
-				</div>
-			</div>
-		</div>
-	);
-};
-const Memory = () => (
-	<article className="sample-memory">
-		<div aria-label="Painting pine trees in watercolor" role="img" />
-		<small>
-			<LockKeyhole size={15} />
-			Private memory　·　Sep 16
-		</small>
-		<h3>The first clear morning</h3>
-		<p>I let the paper dry between layers. The trees finally look far away.</p>
-	</article>
-);
-const Journey = () => (
-	<article className="sample-journey">
-		<div />
-		<small>Chapter 03　/　Current</small>
-		<h3>Finding my own colors</h3>
-		<p>Aug 14 – Present　·　12 memories</p>
-	</article>
-);
 const features = [
 	{
 		id: "planner",

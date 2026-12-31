@@ -1,0 +1,231 @@
+.demo-switch button,
+.demo-toggle {
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+}
+.public-home .demo-toggle {
+	position: absolute;
+	top: 16px;
+	right: 16px;
+	z-index: 1;
+	display: grid;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	padding: 0;
+	color: var(--pine);
+	background: #fffefb;
+	border: 1px solid transparent;
+	border-radius: 50%;
+	box-shadow:
+		0 2px 8px #103c3214,
+		0 1px 3px #103c3214;
+}
+.sample-board .demo-toggle {
+	top: 15px;
+	right: calc(3% + 47px);
+	background: var(--fog);
+	box-shadow: none;
+}
+.plan-paper .demo-toggle {
+	background: var(--fog);
+	box-shadow: none;
+}
+.demo-toggle svg {
+	grid-area: 1 / 1;
+}
+.demo-toggle:where([data-paused="true"]) svg:where(:first-child),
+.demo-toggle:where([data-paused="false"]) svg:where(:last-child) {
+	opacity: 0;
+	filter: blur(4px);
+	transform: scale(0.25);
+}
+.demo-toggle svg:where(:last-child) {
+	margin-left: 2px;
+}
+.demo-progress {
+	height: 3px;
+	margin: 12px 0 4px;
+	overflow: hidden;
+	background: #e1e9e1;
+	border-radius: 5px;
+}
+.demo-progress span {
+	display: block;
+	height: 100%;
+	background: var(--leaf);
+	transform-origin: left;
+}
+.demo-switch button,
+.sample-options button {
+	position: relative;
+}
+.demo-pointer {
+	position: absolute;
+	top: 51%;
+	left: 8px;
+	z-index: 1;
+	color: var(--pine);
+	pointer-events: none;
+	opacity: 0;
+	transform: translate(28px, 12px);
+}
+.demo-switch .demo-pointer,
+.sample-options .demo-pointer {
+	top: 56%;
+	left: 63%;
+}
+.demo-pointer[data-show="true"] {
+	opacity: 1;
+	transform: translate(0);
+}
+.demo-pointer svg {
+	width: 26px;
+	height: 26px;
+	color: var(--pine);
+	filter: drop-shadow(0 2px 3px #103c3229);
+}
+.public-home .demo-story {
+	position: relative;
+	padding-bottom: 14px;
+	border-radius: 22px;
+}
+.demo-story .demo-art,
+.demo-pages {
+	display: grid;
+}
+.demo-story .demo-art {
+	height: 236px;
+	overflow: hidden;
+	outline: 1px solid oklch(0 0 0 / 0.1);
+	outline-offset: -1px;
+	border-radius: 10px;
+}
+.sample-journey .demo-art {
+	height: 256px;
+	margin: 0 -12px;
+	outline: none;
+	border-radius: 0;
+}
+.demo-art span,
+.demo-pages article {
+	grid-area: 1 / 1;
+}
+.demo-art span {
+	background: center / cover;
+}
+.demo-art span[data-active="false"],
+.demo-pages article[aria-hidden="true"] {
+	pointer-events: none;
+
+	opacity: 0;
+}
+.demo-pages article[aria-hidden="true"] {
+	transform: translateY(4px);
+}
+.demo-switch {
+	display: flex;
+	gap: 5px;
+	margin: 18px 8px 0;
+}
+.demo-switch button {
+	flex: 1;
+	min-height: 44px;
+	padding: 0;
+	font:
+		600 14px "Studio Text",
+		Arial,
+		sans-serif;
+	color: var(--soft);
+	background: var(--fog);
+	border: 0;
+	border-radius: 10px;
+}
+.sample-journey .demo-switch button {
+	background: white;
+}
+.demo-story .demo-switch button[aria-pressed="true"] {
+	color: white;
+	background: var(--leaf);
+}
+@media (max-width: 800px) {
+	.demo-story .demo-art {
+		height: 160px;
+	}
+	.sample-journey .demo-art {
+		height: 175px;
+	}
+	.plan-paper .demo-toggle {
+		top: 10px;
+		right: 10px;
+	}
+}
+@media (hover: hover) {
+	.demo-toggle:hover,
+	.demo-switch button:hover {
+		filter: brightness(0.94);
+	}
+}
+@keyframes demo-label {
+	from {
+		opacity: 0;
+		transform: translateY(4px);
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	.plan-paper :where(strong) span {
+		display: block;
+		animation: demo-label 250ms ease-out;
+	}
+	.demo-art span {
+		transition: opacity 400ms ease-out;
+	}
+	.demo-pages article {
+		transition:
+			opacity 150ms ease-out,
+			transform 150ms ease-out;
+	}
+	.demo-pages article[aria-hidden="false"] {
+		transition-delay: 120ms;
+		transition-duration: 250ms;
+	}
+	.demo-progress span {
+		transition: transform 400ms cubic-bezier(0.2, 0, 0, 1);
+	}
+	.demo-toggle svg {
+		transition:
+			transform 300ms cubic-bezier(0.2, 0, 0, 1),
+			filter 300ms cubic-bezier(0.2, 0, 0, 1),
+			opacity 300ms cubic-bezier(0.2, 0, 0, 1);
+	}
+	.demo-toggle,
+	.demo-switch button {
+		transition:
+			background-color 150ms ease-out,
+			color 150ms ease-out,
+			transform 150ms ease-out;
+	}
+	.demo-toggle:active,
+	.demo-switch button:active {
+		transform: scale(0.96);
+	}
+	.demo-pointer {
+		transition:
+			opacity 150ms ease-out,
+			transform 400ms cubic-bezier(0.2, 0, 0, 1);
+	}
+	.demo-pointer[data-show="true"] svg {
+		animation: demo-tap 0.3s ease-out 0.75s;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.public-home .demo-toggle,
+	.demo-pointer {
+		display: none;
+	}
+}
+@keyframes demo-tap {
+	50% {
+		transform: scale(0.8);
+	}
+}
