@@ -11,6 +11,7 @@ import {
 	passwordLengthMessage,
 } from "../password-policy";
 import { updateDocument, validateSave } from "../planner";
+import { sanitizePhoto, selectPrivatePhoto } from "./photo";
 
 interface DatabaseEnv {
 	DB: D1Database;
@@ -241,4 +242,32 @@ export const saveDocument = createServerFn({ method: "POST" })
 			);
 		}
 		return data.version + 1;
+	});
+
+export const storePhoto = createServerFn({ method: "POST" })
+	.validator((input: { account: string; image: string }) => input)
+	.handler(async ({ data }) => {
+		const owner = await userId();
+		if (!owner || owner !== data.account) {
+			throw new Error("Sign in again.");
+		}
+		const jpeg = sanitizePhoto(data.image);
+		const id = crypto.randomUUID();
+		await db()
+			.prepare("INSERT INTO private_images(id,user_id,jpeg) VALUES(?,?,?)")
+			.bind(id, owner, jpeg)
+			.run();
+		return id;
+	});
+export const readPhoto = createServerFn({ method: "POST" })
+	.validator((input: string) => input)
+	.handler(async ({ data }) => {
+		const owner = await userId();
+		if (!owner || typeof data !== "string") {
+			return null;
+		}
+		return await db()
+			.prepare(selectPrivatePhoto)
+			.bind(owner, data)
+			.first<string>("jpeg");
 	});

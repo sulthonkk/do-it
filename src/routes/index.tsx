@@ -1,3 +1,7 @@
+import { Cover, GoalBoard, GoalForm } from "../components/goal-board";
+import type { Page } from "../components/phone";
+import { Month, PhoneNav, tabs } from "../components/phone";
+import "../phone.css";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -74,10 +78,11 @@ function App() {
 	const navigate = Route.useNavigate();
 	const [store, setStore] = useState<Store>(initial);
 	const [ready, setReady] = useState(false);
-	const [view, setView] = useState<"today" | "goals" | "review">("today");
+	const [view, setView] = useState<Page>("today");
+	const [menu, setMenu] = useState(false);
 	const [activeGoal, setActiveGoal] = useState("");
 	const [activeTask, setActiveTask] = useState("");
-	const [dialog, setDialog] = useState<"goal" | "task" | null>(null);
+	const [dialog, setDialog] = useState<"goal" | "edit" | "task" | null>(null);
 	const [theme, setTheme] = useState("light");
 	const [notice, setNotice] = useState("");
 	const [account, setAccount] = useState<{ id: string; email: string } | null>(
@@ -94,7 +99,8 @@ function App() {
 		destroy: () => void;
 	} | null>(null);
 	const task = store.tasks.find((t) => t.id === activeTask);
-	const goal = store.goals.find((g) => g.id === (task?.goalId ?? activeGoal));
+	const goal = store.goals.find((g) => g.id === activeGoal);
+	const taskGoal = store.goals.find((g) => g.id === task?.goalId);
 	const today = useToday(store.timeZone);
 	const [chosen, setChosen] = useState<string | null>(null);
 	const selected = chosen ?? today;
@@ -114,6 +120,11 @@ function App() {
 		}));
 
 	useEffect(() => {
+		if ("serviceWorker" in navigator && import.meta.env.PROD) {
+			navigator.serviceWorker
+				.register("/sw.js")
+				.catch(() => setNotice("Offline page unavailable."));
+		}
 		if (localStorage.getItem("do-it-theme") === "dark") {
 			setTheme("dark");
 		}
@@ -208,8 +219,8 @@ function App() {
 	};
 
 	const visible = store.tasks.filter((item) => item.goalId === activeGoal);
-	const videoGoalId = goal?.id;
-	const videoUrl = goal?.youtube;
+	const videoGoalId = taskGoal?.id;
+	const videoUrl = taskGoal?.youtube;
 	const initialVideoPosition = videoGoalId
 		? store.positions[videoGoalId] || 0
 		: 0;
@@ -279,7 +290,21 @@ function App() {
 	const start = monday(today);
 	const end = offsetDay(start, 6);
 	const weekly = summarize(store.tasks, store.timeZone, start, end);
-	const quickDate = { goals: "", review: today, today: selected }[view];
+	const navigateTab = (page: Page) => {
+		setView(page);
+		setMenu(false);
+		setActiveTask("");
+		if (page === "today") {
+			setChosen(null);
+		}
+		window.scrollTo(0, 0);
+	};
+	const quickDate = {
+		calendar: selected || today,
+		goals: "",
+		review: today,
+		today: selected,
+	}[view];
 	if (loading) {
 		return (
 			<div className="app light">
@@ -312,31 +337,38 @@ function App() {
 		);
 	}
 	return (
-		<div className={`app ${theme}`}>
+		<div className={`app planner ${theme}`} data-menu={menu}>
+			<PhoneNav
+				add={() => setDialog("task")}
+				navigate={navigateTab}
+				view={view}
+			/>
+			{menu ? (
+				<button
+					aria-label="Close menu"
+					className="dismiss-menu"
+					onClick={() => setMenu(false)}
+					type="button"
+				/>
+			) : null}
 			<aside className="sidebar">
 				<div className="brand">
 					<span className="brand-icon">✓</span>do-it
 					<span className="brand-accent">.</span>
 				</div>
 				<div className="nav-caption">WORKSPACE</div>
-				{(
-					[
-						["today", "◉", "Today"],
-
-						["review", "◫", "Weekly review"],
-					] as const
-				).map(([key, icon, text]) => (
+				{tabs.map(([key, text, Icon]) => (
 					<button
 						className={`nav ${view === key ? "selected" : ""}`}
 						key={key}
 						onClick={() => {
-							setView(key);
+							navigateTab(key);
 							setChosen(null);
 							setActiveTask("");
 						}}
 						type="button"
 					>
-						<span>{icon}</span>
+						<Icon size={20} />
 						{text}
 					</button>
 				))}
@@ -356,6 +388,7 @@ function App() {
 						key={g.id}
 						onClick={() => {
 							setActiveGoal(g.id);
+							setMenu(false);
 							setView("goals");
 							setActiveTask("");
 						}}
@@ -381,6 +414,7 @@ function App() {
 								return;
 							}
 							await logout();
+							setMenu(false);
 							setAccount(null);
 							setView("today");
 							setChosen(null);
@@ -432,14 +466,37 @@ function App() {
 				<div className="content">
 					{view === "today" && (
 						<>
-							<Heading
-								eyebrow="YOUR FOCUS, ONE DAY AT A TIME"
-								subtitle={
-									selected
-										? "Choose a day to plan your tasks."
-										: "Tasks without a planned date."
+							<div className="forest-head">
+								<h1>Welcome back</h1>
+								<span>
+									{new Date().toLocaleDateString("en-US", {
+										weekday: "long",
+										day: "numeric",
+										month: "long",
+										timeZone: store.timeZone,
+									})}
+								</span>
+								<button
+									aria-label="Account menu"
+									onClick={() => setMenu(true)}
+									type="button"
+								>
+									{account.email.slice(0, 2).toUpperCase()}
+								</button>
+							</div>
+							<GoalBoard
+								add={() => setDialog("goal")}
+								collapse={() =>
+									setStore((current) => ({
+										...current,
+										boardCollapsed: !current.boardCollapsed,
+									}))
 								}
-								title={selected === today ? "Today" : selected || "Inbox"}
+								open={(id) => {
+									setActiveGoal(id);
+									navigateTab("goals");
+								}}
+								store={store}
 							/>
 							<Agenda
 								complete={complete}
@@ -453,16 +510,40 @@ function App() {
 							/>
 						</>
 					)}
+					{view === "calendar" ? (
+						<Month
+							complete={complete}
+							date={selected || today}
+							open={setActiveTask}
+							select={select}
+							store={store}
+							today={today}
+						/>
+					) : null}
 					{view === "goals" &&
 						(goal ? (
 							<>
-								<Heading
-									eyebrow={`${goal.horizon.toUpperCase()} GOAL · DUE ${goal.deadline || "WHEN READY"}`}
-									subtitle={
-										goal.output || "Describe the learning output you will make."
-									}
-									title={goal.title}
-								/>
+								<button
+									className="primary"
+									onClick={() => setDialog("edit")}
+									type="button"
+								>
+									Edit goal
+								</button>
+								<h1>{goal.title}</h1>
+								<p>{goal.deadline}</p>
+								<Cover goal={goal} />
+								{goal.why ? (
+									<>
+										<h2>My Why</h2>
+										<p>{goal.why}</p>
+									</>
+								) : null}
+								<h2>Learning output</h2>
+								<p>
+									{goal.output ||
+										"Add an output in Edit goal before verifying."}
+								</p>
 								<div className="stat-strip">
 									<div>
 										<small>GOAL STATUS</small>
@@ -492,6 +573,7 @@ function App() {
 								<label className="verify">
 									<input
 										checked={goal.verified}
+										disabled={!(goal.verified || goal.output.trim())}
 										onChange={() =>
 											editGoal(goal.id, (g) => ({
 												...g,
@@ -604,8 +686,10 @@ function App() {
 							<Heading
 								eyebrow={`MONDAY TO SUNDAY · ${start} — ${end}`}
 								subtitle="Notice what moved, then choose what matters next."
-								title="Weekly review"
+								title="Journey"
 							/>
+							<div className="journey-art" />
+							<h2>Weekly review</h2>
 							<div className="stat-strip review-stats">
 								<div>
 									<strong>
@@ -678,9 +762,9 @@ function App() {
 								today={today}
 							/>
 						)}
-						<div className="muted">{goal?.title || "Personal task"}</div>
+						<div className="muted">{taskGoal?.title || "Personal task"}</div>
 						{notice ? <p className="notice">{notice}</p> : null}
-						{goal && youtubeId(goal.youtube) && (
+						{taskGoal && youtubeId(taskGoal.youtube) && (
 							<>
 								<Section title="Watch goal video" />
 								<div className="video">
@@ -689,14 +773,14 @@ function App() {
 								<div className="video-footer">
 									<span>
 										Resume near{" "}
-										{Math.floor((store.positions[goal.id] || 0) / 60)}:
-										{String((store.positions[goal.id] || 0) % 60).padStart(
+										{Math.floor((store.positions[taskGoal.id] || 0) / 60)}:
+										{String((store.positions[taskGoal.id] || 0) % 60).padStart(
 											2,
 											"0"
 										)}
 									</span>
 									<a
-										href={goal.youtube}
+										href={taskGoal.youtube}
 										rel="noopener noreferrer"
 										target="_blank"
 									>
@@ -743,17 +827,27 @@ function App() {
 					</section>
 				</div>
 			)}
-			{dialog === "goal" && (
-				<GoalDialog
+			{dialog === "goal" || dialog === "edit" ? (
+				<GoalForm
+					account={account.id}
 					close={() => setDialog(null)}
-					create={(g) => {
-						setStore((s) => ({ ...s, goals: [...s.goals, g] }));
+					goal={dialog === "edit" ? goal : undefined}
+					save={(g) => {
+						immediate.current = true;
+						if (dialog === "edit") {
+							editGoal(g.id, () => g);
+						} else {
+							setStore((current) => ({
+								...current,
+								goals: [...current.goals, g],
+							}));
+						}
 						setActiveGoal(g.id);
-						setView("goals");
+						navigateTab("goals");
 						setDialog(null);
 					}}
 				/>
-			)}
+			) : null}
 			{dialog === "task" && (
 				<QuickAdd
 					close={() => setDialog(null)}
@@ -917,116 +1011,5 @@ function Inline({
 				value={value}
 			/>
 		</form>
-	);
-}
-function GoalDialog({
-	close,
-	create,
-}: {
-	close: () => void;
-	create: (g: Goal) => void;
-}) {
-	const [title, setTitle] = useState("");
-	const [horizon, setHorizon] = useState("weekly");
-	const [deadline, setDeadline] = useState("");
-	const [output, setOutput] = useState("");
-	const [youtube, setYoutube] = useState("");
-	const [videoError, setVideoError] = useState("");
-	return (
-		<div className="modal-layer">
-			<form
-				className="modal"
-				onSubmit={(e) => {
-					e.preventDefault();
-					if (youtube.trim() && !youtubeId(youtube.trim())) {
-						setVideoError("Enter a valid YouTube video link.");
-						return;
-					}
-					create({
-						id: uid(),
-						title: title.trim(),
-						horizon,
-						deadline,
-						output,
-						youtube: youtube.trim(),
-						verified: false,
-						status: "active",
-						why: "",
-						milestones: [],
-					});
-				}}
-			>
-				<div className="modal-top">
-					<small>NEW LEARNING GOAL</small>
-					<button onClick={close} type="button">
-						×
-					</button>
-				</div>
-				<h2>What are you working toward?</h2>
-				<label>
-					Goal name
-					<input
-						autoFocus
-						onChange={(e) => setTitle(e.target.value)}
-						placeholder="Build a simple Rust CLI"
-						required
-						value={title}
-					/>
-				</label>
-				<div className="grid">
-					<label>
-						Time horizon
-						<select
-							onChange={(e) => setHorizon(e.target.value)}
-							value={horizon}
-						>
-							<option value="weekly">Weekly</option>
-							<option value="monthly">Monthly</option>
-							<option value="yearly">Yearly</option>
-							<option value="custom">Custom</option>
-						</select>
-					</label>
-					<label>
-						Goal deadline
-						<input
-							onChange={(e) => setDeadline(e.target.value)}
-							type="date"
-							value={deadline}
-						/>
-					</label>
-				</div>
-				<label>
-					Learning output
-					<textarea
-						onChange={(e) => setOutput(e.target.value)}
-						placeholder="What will you make or demonstrate?"
-						value={output}
-					/>
-				</label>
-				<label>
-					YouTube video (optional)
-					<input
-						onChange={(e) => {
-							setYoutube(e.target.value);
-							setVideoError("");
-						}}
-						placeholder="https://www.youtube.com/watch?v=..."
-						type="url"
-						value={youtube}
-					/>
-					{Boolean(videoError) && (
-						<small className="notice">{videoError}</small>
-					)}
-				</label>
-				<div className="actions">
-					<button onClick={close} type="button">
-						Cancel
-					</button>
-					<button className="primary" type="submit">
-						Create goal
-					</button>
-				</div>
-			</form>
-		</div>
 	);
 }

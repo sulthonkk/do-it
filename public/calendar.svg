@@ -1,0 +1,11 @@
+<svg
+	fill="none"
+	stroke="#468967"
+	stroke-width="2"
+	viewBox="0 0 24 24"
+	xmlns="http://www.w3.org/2000/svg"
+>
+	<title>Calendar</title>
+	<rect height="16" rx="3" width="18" x="3" y="5" />
+	<path d="M3 10h18M7 2v6M17 2v6" />
+</svg>

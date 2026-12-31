@@ -45,6 +45,7 @@ const goal = oldGoal
 		status: z.enum(["active", "paused", "achieved", "changed", "released"]),
 		why: text,
 		coverId: id.optional(),
+		coverAlt: text.optional(),
 		successorId: id.optional(),
 	})
 	.refine((g) => g.verified === (g.status === "achieved"));
@@ -65,6 +66,7 @@ const zone = id.refine((value) => {
 });
 export const schema = legacy.extend({
 	schemaVersion: z.literal(1),
+	boardCollapsed: z.boolean().optional(),
 	timeZone: zone,
 	goals: z.array(goal).refine(unique),
 	tasks: z.array(task).refine(unique),

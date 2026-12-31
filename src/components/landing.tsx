@@ -34,7 +34,7 @@ const features = [
 			<>
 				Find time for
 				<br />
-				your next session.
+				your next task.
 			</>
 		),
 		description:
@@ -92,7 +92,7 @@ const Introduction = () => (
 				Make learning <span>part of your day.</span>
 			</h1>
 			<p>
-				Plan a study session, pick up where you left off, <br />
+				Plan your day, pick up where you left off, <br />
 				and see what you’ve learned each week.
 			</p>
 			<StartLink />

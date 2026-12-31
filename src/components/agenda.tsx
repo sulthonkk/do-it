@@ -131,7 +131,12 @@ export const Agenda = (props: AgendaProps) => {
 	return (
 		<>
 			<div className="agenda-tools">
-				<button onClick={() => select(today)} type="button">
+				<h2>{selected === today ? "Today" : selected || "Inbox"}</h2>
+				<button
+					hidden={selected === today}
+					onClick={() => select(today)}
+					type="button"
+				>
 					Today
 				</button>
 				<input
@@ -166,7 +171,12 @@ export const Agenda = (props: AgendaProps) => {
 					);
 				})}
 			</div>
-			<div className="section-title">
+			<progress
+				aria-label={progress}
+				max={daily.planned.length || 1}
+				value={daily.finished}
+			/>
+			<div className="section-title agenda-progress">
 				<h2>{selected ? "Checklist" : "Inbox"}</h2>
 				<span>{progress}</span>
 			</div>

@@ -4,13 +4,12 @@ import { useDemoClock } from "./use-demo-clock";
 import "./learning-previews.css";
 
 const sessions = [
-	{ day: "Wed", date: 10, title: "Paint the mountains", time: "10:00 – 10:30" },
-	{ day: "Fri", date: 12, title: "Practice pine trees", time: "16:30 – 17:00" },
+	{ day: "Wed", date: 10, title: "Paint the mountains" },
+	{ day: "Fri", date: 12, title: "Practice pine trees" },
 	{
 		day: "Sat",
 		date: 13,
 		title: "Add reflections in the lake",
-		time: "09:00 – 09:45",
 	},
 ];
 const studyDays = ["Wed", "Thu", "Fri", "Sat", "Sun", "Mon", "Tue"];
@@ -51,7 +50,7 @@ export const PlannerDemo = () => {
 						);
 					})}
 				</div>
-				{sessions.map(({ day, date, title, time }) => (
+				{sessions.map(({ day, date, title }) => (
 					<button
 						aria-pressed={current === date}
 						className="studio-slot"
@@ -64,10 +63,6 @@ export const PlannerDemo = () => {
 							<span className="slot-detail"> {date}</span>
 						</span>
 						<strong>{title}</strong>
-						<span>
-							{time.slice(0, 5)}
-							<span className="slot-detail">{time.slice(5)}</span>
-						</span>
 					</button>
 				))}
 			</div>

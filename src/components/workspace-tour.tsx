@@ -7,38 +7,35 @@ import "./workspace-tour.css";
 interface Session {
 	done: boolean;
 	goal: string;
+	id: string;
 	reflection: string;
-	time: string;
 	title: string;
 }
 const initialSessions: Session[] = [
 	{
 		title: "Review kana flashcards",
 		goal: "Japanese",
-		time: "08:00",
+		id: "kana",
 		done: true,
 		reflection: "I can read the first five vowels from memory.",
 	},
 	{
 		title: "Paint the mountains",
 		goal: "Watercolor",
-		time: "10:00",
+		id: "paint",
 		done: false,
 		reflection: "",
 	},
 	{
 		title: "Sketch a homepage",
 		goal: "Web design",
-		time: "16:00",
+		id: "design",
 		done: false,
 		reflection: "",
 	},
 ];
 const [japanese, lesson, design] = initialSessions;
 const sampleReflection = "The distant hills look softer with more water.";
-const firstNewSession = 17 * 60;
-const sessionMinutes = 15;
-const remainingSlots = (24 * 60 - firstNewSession) / sessionMinutes;
 const savedPosition = 272;
 const duration = 720;
 const timecode = (time: number) =>
@@ -203,7 +200,6 @@ const SessionList = ({ active, tasks, select, add }: PreviewProps) => {
 				<h2>Today</h2>
 				<button
 					className="studio-add"
-					disabled={tasks.length >= initialSessions.length + remainingSlots}
 					onClick={() => {
 						select(active);
 						setAdding(true);
@@ -216,7 +212,7 @@ const SessionList = ({ active, tasks, select, add }: PreviewProps) => {
 			</div>
 			<p>Wednesday, June 10</p>
 			<div className="studio-summary">
-				{count} of {tasks.length} sessions complete
+				{count} of {tasks.length} tasks complete
 			</div>
 			<div className="studio-track">
 				<div style={{ transform: `scaleX(${count / tasks.length})` }} />
@@ -237,7 +233,7 @@ const SessionList = ({ active, tasks, select, add }: PreviewProps) => {
 						className="studio-task"
 						data-done={task.done}
 						data-goal={task.goal}
-						key={task.time}
+						key={task.id}
 						onClick={() => select(task)}
 						type="button"
 					>
@@ -245,7 +241,7 @@ const SessionList = ({ active, tasks, select, add }: PreviewProps) => {
 							<StudioIcon name="check" />
 						</span>
 						<strong>{task.title}</strong>
-						<time>{task.time}</time>
+
 						<span className="studio-goal">{task.goal}</span>
 						{task.goal === lesson.goal && (
 							<span className="studio-pointer">
@@ -349,14 +345,11 @@ const Details = ({ task, phase, update, close, interact }: DetailsProps) => {
 					<StudioIcon name="close" />
 				</button>
 				<h3>{task.title}</h3>
-				<span className="studio-mobile-meta">
-					{task.goal} · {task.time}
-					{watercolor ? " – 10:30" : ""}
-				</span>
+				<span className="studio-mobile-meta">{task.goal}</span>
 			</div>
 			{watercolor && <LessonPlayer interact={interact} phase={phase} />}
 			<label className="studio-note">
-				Reflection
+				Reflection (optional)
 				<textarea
 					maxLength={180}
 					onChange={(e) => update({ reflection: e.target.value })}
@@ -369,7 +362,6 @@ const Details = ({ task, phase, update, close, interact }: DetailsProps) => {
 			<button
 				aria-pressed={task.done}
 				className="studio-complete"
-				disabled={!(task.done || task.reflection.trim())}
 				onClick={() => update({ done: !task.done })}
 				type="button"
 			>
@@ -398,29 +390,26 @@ const getPreviewTasks = (phase: number) => {
 export const WorkspaceTour = () => {
 	const panel = usePreviewTilt();
 	const [manual, setManual] = useState<Session[] | null>(null);
-	const [selected, setSelected] = useState(lesson.time);
+	const [selected, setSelected] = useState(lesson.id);
 	const [open, setOpen] = useState(true);
 	const { element, tick, reducedMotion } = useDemoClock(700, !!manual, 1000);
 	const phase = manual || reducedMotion ? 0 : tick % 15;
 	const tasks = manual ?? getPreviewTasks(phase);
-	const active = tasks.find((s) => s.time === selected) ?? lesson;
+	const active = tasks.find((s) => s.id === selected) ?? lesson;
 	const select = (session: Session) => {
 		setManual(tasks);
-		setSelected(session.time);
+		setSelected(session.id);
 		setOpen(true);
 	};
 	const add = (title: string) => {
-		const minutes =
-			firstNewSession +
-			(tasks.length - initialSessions.length) * sessionMinutes;
 		const next = {
 			title,
 			goal: "Practice",
-			time: timecode(minutes),
+			id: crypto.randomUUID(),
 			done: false,
 			reflection: "",
 		};
-		setSelected(next.time);
+		setSelected(next.id);
 		setOpen(true);
 		setManual([...tasks, next]);
 	};
@@ -448,7 +437,7 @@ export const WorkspaceTour = () => {
 						setOpen(false);
 					}}
 					interact={() => setManual(tasks)}
-					key={active.time}
+					key={active.id}
 					phase={phase}
 					task={active}
 					update={update}

@@ -1,0 +1,567 @@
+.app.planner {
+	--action: #167452;
+	--accent: #167452;
+	--on-action: white;
+	font-family: "Studio Text", system-ui, sans-serif;
+}
+.planner.light {
+	--text: #103c32;
+	--bg: #fffefa;
+	--side: #eff5ee;
+	--link: #167452;
+}
+.planner :is(h1, h2, .brand) {
+	font-family: "Studio Display", system-ui, sans-serif;
+	letter-spacing: -0.035em;
+	overflow-wrap: anywhere;
+}
+.planner h1 {
+	margin: 0 0 8px;
+	font-size: clamp(30px, 4vw, 42px);
+}
+.planner .content {
+	max-width: 1080px;
+	padding-top: 32px;
+}
+.planner .main {
+	min-width: 0;
+}
+.planner .nav {
+	gap: 14px;
+}
+.planner .nav.selected {
+	color: white;
+	background: #103c32;
+}
+.planner .sidebar-foot {
+	margin-top: auto;
+}
+.phone-nav,
+.forest-head button {
+	display: none;
+}
+.forest-head span,
+.covers small {
+	font-size: 14px;
+	color: var(--muted);
+}
+.goal-board {
+	margin: 28px 0 35px;
+}
+.board-head {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	margin: 12px 0;
+}
+.board-head h2,
+.agenda-tools h2 {
+	margin: 0;
+	font-size: 24px;
+}
+.board-head :nth-child(3) {
+	margin-left: auto;
+}
+.board-head button,
+.add-goal,
+.memory {
+	display: flex;
+	align-items: center;
+	min-height: 40px;
+	font-size: 14px;
+	font-weight: 600;
+	color: var(--link);
+	background: none;
+	border: 0;
+}
+.covers {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 18px;
+}
+.covers button,
+.memory {
+	padding: 0 0 15px;
+	overflow: hidden;
+	text-align: left;
+	background: var(--panel2);
+	border: 0;
+	border-radius: 16px;
+}
+.covers button:where(:hover, :focus-visible) {
+	box-shadow: 0 0 0 2px var(--link);
+}
+.covers strong,
+.covers small {
+	display: block;
+	margin: 11px 14px 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.covers small {
+	margin-top: 6px;
+	font-size: 12px;
+}
+.goal-cover,
+.journey-art {
+	aspect-ratio: 3.6;
+	background: center / cover;
+	border-radius: 16px;
+}
+.covers .goal-cover {
+	aspect-ratio: 2.25;
+	border-radius: 0;
+}
+.goal-board select {
+	padding: 10px;
+	margin-bottom: 10px;
+	text-transform: capitalize;
+}
+.planner .agenda-tools {
+	gap: 12px;
+}
+.planner .agenda-tools button,
+.planner .agenda-tools input {
+	padding: 10px;
+	color: var(--link);
+	background: var(--highlight);
+	border: none;
+	border-radius: 14px;
+}
+.planner .week-strip button {
+	border: 0;
+}
+.planner .task-toggle {
+	appearance: none;
+	cursor: pointer;
+	border: 1.6px solid var(--muted);
+	border-radius: 50%;
+}
+.planner .task-toggle:checked {
+	background: var(--action);
+	border-color: var(--action);
+}
+.planner .task-toggle:checked:after {
+	display: block;
+	font-size: 14px;
+	color: white;
+	text-align: center;
+	content: "✓";
+}
+.planner .task-name strong {
+	font-size: 16px;
+	font-weight: 550;
+}
+.planner progress {
+	display: block;
+	width: 100%;
+	height: 5px;
+	margin: 17px 0 0;
+}
+.planner .agenda-progress {
+	margin-top: 18px;
+}
+.planner .modal {
+	margin: auto;
+	color: var(--text);
+}
+.planner fieldset {
+	min-width: 0;
+	padding: 0;
+	margin: 0;
+	border: 0;
+}
+.planner dialog::backdrop {
+	background: #09261f66;
+}
+.month {
+	display: grid;
+	grid-template-columns: repeat(7, 1fr);
+	gap: 5px;
+	padding-bottom: 18px;
+	margin: 24px 0;
+	text-align: center;
+	border-bottom: 1px solid var(--line);
+}
+.planner .month button {
+	position: relative;
+	justify-self: center;
+	width: 42px;
+	height: 42px;
+	background: none;
+	border: none;
+	border-radius: 50%;
+}
+.month [aria-current="date"] {
+	background: var(--highlight);
+}
+.month [aria-pressed="true"] {
+	color: white;
+	background: var(--action);
+}
+.month [data-plan="true"]:after {
+	position: absolute;
+	bottom: 4px;
+	left: 46%;
+	width: 5px;
+	height: 5px;
+	content: "";
+	background: currentColor;
+	border-radius: 50%;
+}
+.memory {
+	display: grid;
+	gap: 8px;
+	width: 100%;
+	padding: 15px;
+	margin-top: 15px;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+.journey-art {
+	margin: 20px 0;
+	background-image: url(/forest/valley.webp);
+}
+.planner .heading {
+	margin-bottom: 20px;
+}
+.planner .heading h1 {
+	font-size: 34px;
+}
+.planner .drawer-title h2 {
+	min-width: 0;
+}
+@media (max-width: 760px) {
+	.planner .sidebar,
+	.planner .topbar {
+		display: none;
+	}
+	.planner[data-menu="true"] .sidebar {
+		position: fixed;
+		inset: 0 auto 0 0;
+		z-index: 9;
+		display: flex;
+		width: 270px;
+		height: 100dvh;
+		min-height: 0;
+		padding: calc(20px + env(safe-area-inset-top)) 14px
+			calc(24px + env(safe-area-inset-bottom));
+		overflow: auto;
+	}
+	.planner .dismiss-menu {
+		position: fixed;
+		inset: 0;
+		z-index: 8;
+		background: #09261f66;
+		border: 0;
+	}
+	.planner .sidebar :is(.nav, .nav-caption, .sidebar-foot button) {
+		justify-content: start;
+		font-size: 15px;
+	}
+	.planner .sidebar .brand {
+		font-size: 26px;
+	}
+	.planner .main {
+		width: 100%;
+	}
+	.planner .content {
+		padding: calc(env(safe-area-inset-top) + 22px)
+			max(21px, env(safe-area-inset-right))
+			calc(106px + env(safe-area-inset-bottom))
+			max(21px, env(safe-area-inset-left));
+	}
+	.planner .forest-head {
+		position: relative;
+		padding: calc(20px + env(safe-area-inset-top)) 22px 53px;
+		margin: calc(-22px - env(safe-area-inset-top)) -21px 0;
+		color: #103c32;
+		background:
+			linear-gradient(180deg, #fffefaee, transparent),
+			url(/forest/valley.webp) center 61% / cover;
+	}
+	.forest-head span {
+		font-size: 13px;
+		color: #234838;
+	}
+	.forest-head button {
+		position: absolute;
+		top: calc(env(safe-area-inset-top) + 20px);
+		right: 21px;
+		display: block;
+		width: 42px;
+		height: 42px;
+		color: white;
+		background: #103c32;
+		border: none;
+		border-radius: 50%;
+	}
+	.goal-board {
+		position: relative;
+		padding: 10px 21px 0;
+		margin: -22px -21px 20px;
+		background: var(--bg);
+		border-radius: 24px 24px 0 0;
+	}
+	.board-head {
+		gap: 3px;
+		margin: 0 0 6px;
+	}
+	.board-head h2 {
+		font-size: 19px;
+	}
+	.board-head button {
+		justify-content: center;
+		min-width: 32px;
+		padding: 5px;
+		font-size: 13px;
+	}
+	.covers {
+		display: flex;
+		gap: 12px;
+		padding: 2px 2px 5px;
+		margin-right: -21px;
+		overflow: auto;
+	}
+	.covers.expanded {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		margin-right: 0;
+	}
+	.covers button {
+		flex: 0 0 42%;
+		padding: 0;
+		background: none;
+		border-radius: 0;
+	}
+	.covers strong {
+		margin: 7px 0 0;
+		font-size: 14px;
+	}
+	.covers .goal-cover,
+	.journey-art {
+		aspect-ratio: 1.8;
+		border-radius: 14px;
+	}
+	.covers:not(.expanded) small {
+		display: none;
+	}
+	.planner .agenda-tools {
+		gap: 4px;
+		margin: 10px 0;
+	}
+	.planner .agenda-tools h2 {
+		font-size: 22px;
+	}
+	.planner .agenda-tools input {
+		width: 42px;
+		min-height: 40px;
+		padding: 0;
+		color: transparent;
+		cursor: pointer;
+		background: url(/calendar.svg) center / 20px no-repeat var(--highlight);
+	}
+	.planner .agenda-tools input::-webkit-calendar-picker-indicator {
+		width: 100%;
+		height: 40px;
+		margin: 0;
+		opacity: 0;
+	}
+	.planner .agenda-tools button {
+		font-size: 13px;
+	}
+	.planner .week-strip button:where([aria-pressed="false"]) {
+		background: none;
+	}
+	.planner .week-strip button {
+		font-size: 12px;
+		border-radius: 14px;
+	}
+	.planner .agenda-progress {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: 0;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+	.planner .task {
+		gap: 11px;
+		padding: 13px 0;
+	}
+	.planner .task-name small {
+		max-width: 100%;
+	}
+	.planner .sort-task {
+		display: grid;
+		gap: 0;
+	}
+	.planner .sort-task button {
+		width: 32px;
+		height: 24px;
+		padding: 0;
+		color: var(--muted);
+		background: none;
+		border: 0;
+	}
+	.planner .completed {
+		margin-top: 8px;
+	}
+	.planner .phone-nav {
+		position: fixed;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		z-index: 5;
+		display: flex;
+		justify-content: space-around;
+		padding: 8px 8px max(env(safe-area-inset-bottom), 12px);
+		background: var(--panel);
+		border-top: 1px solid var(--line);
+	}
+	.planner .phone-nav button {
+		display: grid;
+		gap: 4px;
+		align-content: center;
+		justify-items: center;
+		min-width: 19%;
+		font-size: 12px;
+		color: var(--sub);
+		background: none;
+		border: 0;
+	}
+	.planner .phone-nav button[aria-current] {
+		font-weight: 700;
+		color: var(--link);
+	}
+	.planner .phone-nav button:where([aria-current]) svg {
+		background: var(--highlight);
+		border-radius: 18px;
+	}
+	.planner .phone-nav button svg {
+		width: 56px;
+		height: 32px;
+		padding: 5px;
+	}
+	.planner .phone-nav button:where(:last-child) {
+		width: 54px;
+		min-width: 0;
+		height: 54px;
+		padding: 0;
+		color: white;
+		background: var(--action);
+		border-radius: 50%;
+	}
+	.planner .phone-nav button:last-child svg {
+		width: 32px;
+		padding: 2px;
+	}
+	.planner .overlay {
+		align-items: end;
+	}
+	.planner .drawer,
+	.planner dialog.modal {
+		width: 100%;
+		max-width: none;
+		height: auto;
+		max-height: 88dvh;
+		padding: 12px 22px calc(28px + env(safe-area-inset-bottom));
+		margin: auto 0 0;
+		overflow: auto;
+		border: 0;
+		border-radius: 26px 26px 0 0;
+	}
+	.planner .drawer:before,
+	.planner dialog:before {
+		display: block;
+		width: 42px;
+		height: 5px;
+		margin: 0 auto 18px;
+		content: "";
+		background: var(--line);
+		border-radius: 4px;
+	}
+	.planner :is(input, textarea, select) {
+		font-size: 16px;
+	}
+	.planner .quick-add form {
+		position: relative;
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 10px;
+		padding-top: 50px;
+	}
+	.planner .quick-add form h2 {
+		position: absolute;
+		top: 8px;
+		left: 50%;
+		margin: 0;
+		font-size: 18px;
+		transform: translateX(-50%);
+	}
+	.quick-add .actions {
+		position: absolute;
+		top: 0;
+		right: 0;
+		left: 0;
+		justify-content: space-between;
+		margin: 0;
+	}
+	.planner .quick-add form label {
+		min-width: 0;
+		margin: 0;
+	}
+	.planner .quick-add form label:first-of-type {
+		grid-column: 1 / -1;
+	}
+	.planner .quick-add form input,
+	.planner .quick-add form select {
+		min-width: 0;
+		max-width: 100%;
+	}
+	.month {
+		gap: 1px;
+	}
+	.planner .month button {
+		width: min(11vw, 42px);
+	}
+}
+
+@media (max-width: 760px) {
+	.planner dialog.modal {
+		position: fixed;
+		inset: auto 0 0;
+		height: fit-content;
+		margin: 0;
+	}
+	.planner .agenda-tools h2 {
+		font-size: 20px;
+	}
+	.planner .forest-head {
+		padding-right: 72px;
+	}
+	.planner .forest-head h1 {
+		font-size: clamp(22px, 7vw, 30px);
+	}
+	.planner .quick-add form h2 {
+		white-space: nowrap;
+	}
+	.planner .sidebar .nav-caption {
+		justify-content: space-between;
+	}
+	.planner .main > p[role="alert"] {
+		padding-top: env(safe-area-inset-top);
+	}
+}
+
+@supports (accent-color: green) {
+	.planner progress {
+		accent-color: var(--action);
+	}
+}
+@supports (scrollbar-width: none) {
+	.covers {
+		scrollbar-width: none;
+	}
+}
