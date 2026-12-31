@@ -12,3 +12,24 @@
 .primary:enabled:hover,.session-add button:enabled:hover{background:var(--action-hover)}
 .sidebar-foot button:hover,.goals-caption button:hover,.task-name:hover strong{color:var(--link)}
 }
+
+.task-toggle{width:22px;height:22px;flex:none;margin:0;cursor:pointer;accent-color:var(--action)}
+.task-name strong,.drawer-title h2{overflow-wrap:anywhere}
+.completed{margin-top:24px}
+.completed summary{cursor:pointer;color:var(--sub);padding:12px 0;font-size:14px;font-weight:700}
+.quick-add{margin:auto;color:var(--text);max-width:calc(100% - 32px)}
+.quick-add::backdrop{background:var(--scrim)}
+
+.agenda-tools,.plan-actions,.sort-task{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.agenda-tools,.plan-actions{margin:16px 0}
+.agenda-tools button,.agenda-tools input,.plan-actions button,.plan-actions input,.pick-task,.sort-task button,.week-strip button{border:1px solid var(--line);background:var(--panel2);color:var(--sub);border-radius:9px;padding:9px;font-size:13px}
+.agenda-tools button:last-child{margin-left:auto}
+.week-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.week-strip button{display:grid;gap:7px;padding:12px 0;font-size:12px}
+.week-strip strong{font-size:16px}
+.week-strip [aria-current=date]{border-color:var(--link);box-shadow:inset 0 -3px var(--link)}
+.week-strip [aria-pressed=true],.agenda-tools [aria-pressed=true],.pick-task[aria-pressed=true]{background:var(--action);color:var(--on-action)}
+.sort-task button{font-size:16px;padding:6px 10px}
+.sort-task button:disabled{opacity:.35}
+.plan-actions label{font-size:13px;color:var(--sub)}
+@media(max-width:520px){.agenda-tools input{width:120px}.agenda-tools>*{min-width:0}.agenda-tools button,.agenda-tools input{padding:8px 5px;font-size:12px}.task{gap:8px}.week-strip{gap:2px}.week-strip button{font-size:10px}.section-title{gap:8px;flex-wrap:wrap}}

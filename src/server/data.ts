@@ -10,6 +10,7 @@ import {
 	minimumPasswordLength,
 	passwordLengthMessage,
 } from "../password-policy";
+import { updateDocument, validateSave } from "../planner";
 
 interface DatabaseEnv {
 	DB: D1Database;
@@ -221,27 +222,17 @@ export const getDocument = createServerFn({ method: "GET" }).handler(
 	}
 );
 export const saveDocument = createServerFn({ method: "POST" })
-	.validator((input: { document: string; version: number }) => input)
+	.validator(validateSave)
 	.handler(async ({ data }) => {
 		const id = await userId();
 		if (!id) {
 			throw new Error("Please sign in.");
 		}
-		if (data.document.length > 1_000_000) {
-			throw new Error("Account data is too large.");
-		}
-		const parsed = JSON.parse(data.document);
-		if (
-			!(parsed && Array.isArray(parsed.goals) && Array.isArray(parsed.tasks)) ||
-			typeof parsed.reviews !== "object" ||
-			typeof parsed.positions !== "object"
-		) {
-			throw new Error("Invalid account data.");
+		if (id !== data.accountId) {
+			throw new Error("Account changed. Reload before saving.");
 		}
 		const result = await db()
-			.prepare(
-				"UPDATE user_data SET document = ?, version = version + 1, updated_at = CURRENT_TIMESTAMP WHERE user_id = ? AND version = ?"
-			)
+			.prepare(updateDocument)
 			.bind(data.document, id, data.version)
 			.run();
 		if (!result.meta.changes) {
