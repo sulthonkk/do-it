@@ -1,0 +1,265 @@
+.planner dialog.task-sheet {
+	--inset: 28px;
+	width: min(548px, 95vw);
+	max-width: none;
+	max-height: 90dvh;
+	padding: 0;
+	margin: auto;
+	overflow: auto;
+	/* biome-ignore lint/suspicious/useBaseline: contain scroll on supported mobile browsers */
+	overscroll-behavior: contain;
+	font-size: 15px;
+	color: var(--text);
+	overflow-wrap: anywhere;
+	background: var(--bg);
+	border: 1px solid transparent;
+	border-radius: 22px;
+	box-shadow:
+		0 22px 60px #062a2230,
+		0 3px 9px #062a2219;
+}
+body:has(.task-sheet[open]) {
+	overflow: hidden;
+}
+.task-sheet svg {
+	flex: none;
+	width: 18px;
+	height: 18px;
+}
+.task-sheet header,
+.task-buttons,
+.task-sheet button,
+.task-properties label,
+.task-sheet .completed summary {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+}
+.task-sheet button {
+	justify-content: center;
+	min-height: 44px;
+	padding: 0;
+	font-size: 14px;
+	font-weight: 600;
+	background: none;
+	border: 0;
+	border-radius: 12px;
+}
+.task-sheet header {
+	padding: 14px var(--inset);
+	color: var(--link);
+	border-bottom: 1px solid var(--line);
+}
+.planner .task-sheet :where(header) h2 {
+	margin: 0;
+	font:
+		600 15px "Studio Text",
+		sans-serif;
+	letter-spacing: 0;
+}
+.task-sheet :where(header) button {
+	width: 44px;
+	margin-right: -12px;
+	margin-left: auto;
+	color: var(--sub);
+}
+.task-body {
+	padding: 22px var(--inset);
+}
+.task-body .drawer-title {
+	align-items: flex-start;
+	margin: 0;
+}
+.task-body .task-toggle {
+	margin-top: 4px;
+}
+.task-heading,
+.task-body .drawer-title h2 {
+	font:
+		650 24px / 1.25 "Studio Text",
+		sans-serif;
+}
+.task-body :is(.task-heading, textarea:not(.big-input)) {
+	display: block;
+	width: 100%;
+	padding: 0;
+	color: inherit;
+	background: none;
+	border: none;
+}
+.task-description,
+.task-body textarea:not(.big-input) {
+	margin: 10px 0 0;
+	line-height: 1.5;
+	color: var(--sub);
+	white-space: pre-wrap;
+	/* biome-ignore lint/suspicious/useBaseline: desktop users can expand longer notes */
+	resize: vertical;
+}
+.task-description {
+	margin-left: 35px;
+}
+.task-properties {
+	--column: 32%;
+	display: grid;
+	gap: 10px;
+	margin-top: 22px;
+}
+.task-properties label {
+	display: grid;
+	grid-template-columns: 18px 1fr calc(100% - var(--column));
+	font-size: 14px;
+	color: var(--sub);
+}
+.task-properties :is(input, select) {
+	width: 100%;
+	min-width: 0;
+	height: 44px;
+	padding: 0 12px;
+	font-weight: 550;
+	color: var(--text);
+	background: var(--panel2);
+	border: 1px solid var(--line);
+	border-radius: 11px;
+}
+.task-shortcuts {
+	display: flex;
+	gap: 4px;
+	justify-content: space-between;
+	max-width: 250px;
+	margin: -10px 0 -8px var(--column);
+}
+.task-shortcuts button {
+	font-size: 13px;
+	color: var(--sub);
+}
+.task-shortcuts [aria-pressed="true"] {
+	color: var(--link);
+	text-decoration: underline;
+	text-underline-offset: 4px;
+}
+.task-body .completed summary {
+	min-height: 44px;
+	font-size: 14px;
+	color: var(--link);
+	cursor: pointer;
+}
+.task-body .completed summary:after {
+	width: 7px;
+	height: 7px;
+	margin-left: auto;
+	content: "";
+	border: solid currentColor;
+	border-width: 0 1.5px 1.5px 0;
+	transform: rotate(45deg);
+}
+.task-body .completed[open] summary:after {
+	transform: rotate(225deg);
+}
+.task-buttons {
+	position: sticky;
+	bottom: 0;
+	justify-content: space-between;
+	padding: 22px var(--inset);
+	background: var(--bg);
+	border-top: 1px solid var(--line);
+}
+.task-buttons button {
+	gap: 8px;
+	padding: 0 17px;
+	background: var(--panel2);
+}
+.task-buttons .task-primary {
+	color: white;
+	background: var(--action);
+}
+.task-buttons button:disabled {
+	cursor: default;
+	opacity: 0.55;
+}
+.task-buttons .remove-task,
+.task-confirm > svg {
+	color: var(--error);
+	background: color-mix(in srgb, var(--error) 9%, var(--bg));
+}
+.task-buttons .confirm-remove {
+	color: white;
+	background: #b93239;
+}
+.planner dialog.task-confirm {
+	width: min(438px, 92vw);
+	padding: 24px;
+}
+.task-confirm > svg {
+	width: 44px;
+	height: 44px;
+	padding: 11px;
+	border-radius: 14px;
+}
+.planner .task-confirm h2 {
+	margin: 12px 0 14px;
+}
+.task-confirm p {
+	margin: 8px 0 24px;
+	font-size: 14px;
+	color: var(--sub);
+}
+.task-confirm .task-buttons {
+	justify-content: flex-end;
+	padding: 0;
+	border: 0;
+}
+@media (hover: hover) {
+	.task-sheet button:enabled:hover {
+		text-decoration: underline;
+		filter: brightness(0.94);
+	}
+}
+@media (max-width: 760px) {
+	.planner dialog.task-sheet:not(.task-confirm) {
+		--inset: clamp(14px, 5.5vw, 22px);
+		width: 100%;
+		max-height: 92dvh;
+		margin: auto 0 0;
+		border-radius: 24px 24px 0 0;
+	}
+	.planner dialog.task-sheet:before {
+		margin: 10px auto 0;
+	}
+	.planner dialog.task-confirm:before {
+		display: none;
+	}
+	.task-sheet header {
+		padding-block: 6px;
+	}
+	.task-body .drawer-title h2,
+	.planner input.task-heading {
+		font-size: 20px;
+	}
+	.task-properties {
+		--column: 35%;
+	}
+	.task-buttons button {
+		padding: 0 12px;
+	}
+	.task-buttons {
+		padding-bottom: calc(20px + env(safe-area-inset-bottom));
+	}
+	.task-shortcuts button {
+		font-size: 12px;
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	.task-sheet[open] {
+		animation: task-enter 0.35s cubic-bezier(0.2, 0, 0, 1);
+	}
+	@keyframes task-enter {
+		from {
+			opacity: 0;
+			transform: translateY(12px) scale(0.98);
+		}
+	}
+	.task-sheet button:enabled:active {
+		transform: scale(0.96);
+	}
+}

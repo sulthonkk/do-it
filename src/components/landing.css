@@ -117,14 +117,39 @@
 	text-align: center;
 	isolation: isolate;
 }
-.public-hero:before {
+.public-home main {
+	overflow: clip;
+}
+.public-hero::before,
+.public-hero::after {
 	position: absolute;
-	inset: -92px 0 -332px;
+	inset: 0 -12% -570px;
 	z-index: -1;
 	pointer-events: none;
 	content: "";
-	background: url(/forest/valley.webp) center / cover no-repeat;
+	background:
+		radial-gradient(ellipse 49% 39% at 20% 48%, #a5d9bb, transparent),
+		radial-gradient(ellipse 43% 40% at 81% 51%, #b2ddce, transparent);
 }
+.public-hero::after {
+	background: radial-gradient(ellipse 32% 32% at 66% 39%, #ffe5ad, transparent);
+}
+.hero-glow {
+	position: absolute;
+	inset: 0 auto auto 0;
+	z-index: -1;
+	width: clamp(420px, 46vw, 760px);
+	aspect-ratio: 1.24;
+	pointer-events: none;
+	background: radial-gradient(
+		ellipse closest-side,
+		#ffdc98c9,
+		#ffeac595 38%,
+		transparent 100%
+	);
+	opacity: 0;
+}
+
 .public-home .public-hero h1 {
 	font-size: clamp(58px, 6.1vw, 88px);
 	line-height: 1;
@@ -333,7 +358,7 @@
 .public-home #calendar {
 	background: #f1f6ef;
 }
-#calendar .studio-copy {
+:where(#calendar) .studio-copy {
 	grid-row: 1;
 	grid-column: 2;
 	padding-left: 12%;
@@ -432,6 +457,152 @@
 .sample-journey h3 {
 	font-size: 33px;
 }
+.device-feature {
+	background: #eef4ed;
+}
+.device-feature .story-row {
+	grid-template-columns: 55% 42%;
+	max-width: 1284px;
+}
+.public-home .device-feature .studio-copy {
+	grid-row: 1;
+	grid-column: 2;
+	max-width: 460px;
+}
+.platforms,
+.platforms li {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+}
+.platforms {
+	gap: clamp(15px, 3vw, 40px);
+	padding: 0;
+	margin: 30px 0 0;
+	font-size: 14px;
+	font-weight: 600;
+	list-style: none;
+}
+.platforms svg {
+	width: 19px;
+	color: var(--leaf);
+}
+.device-scene {
+	position: relative;
+	aspect-ratio: 708 / 454;
+}
+.device-scene:before {
+	position: absolute;
+	inset: 9% 9% 15% 4%;
+	content: "";
+	background: #d8e8d9;
+	border-radius: 999px;
+}
+.device-laptop,
+.device-phone {
+	position: absolute;
+	background: center / contain no-repeat;
+}
+.device-laptop {
+	inset: 0;
+	background-image: url(/forest/planner-laptop.webp);
+	background-position: 56% 68%;
+	background-size: 84.6% auto;
+}
+.device-laptop:after {
+	position: absolute;
+	inset: 83% 6% 14% 8%;
+	content: "";
+	background: linear-gradient(#d5dedb 30%, #a7b9b4 40%, #94aba5);
+	border-radius: 0 0 16px 16px;
+}
+.device-phone {
+	inset: 28% 69% -2.5% 0;
+	background-image: url(/forest/planner-phone.webp);
+}
+@media (max-width: 800px) {
+	.device-feature .story-row {
+		grid-template-columns: 100%;
+		gap: 16px;
+		max-width: 510px;
+	}
+	.public-home .device-feature .studio-copy {
+		grid-column: 1;
+	}
+	.platforms {
+		gap: 4px;
+		justify-content: space-between;
+		margin-top: 16px;
+		font-size: 13px;
+	}
+	.device-scene {
+		margin-inline: -4%;
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	.public-hero:before {
+		animation: sage-drift 8s ease-in-out infinite alternate;
+	}
+	.public-hero:after {
+		animation: cream-drift 6s ease-in-out infinite alternate;
+	}
+	.hero-glow {
+		transform: translate(-50%, -50%)
+			translate(var(--glow-x, 50vw), var(--glow-y, 40vh));
+		transition: opacity 450ms ease-out;
+	}
+	.tracking .hero-glow {
+		opacity: 1;
+		transition:
+			transform 320ms cubic-bezier(0.2, 0, 0, 1),
+			opacity 220ms ease-out;
+	}
+	@media (any-hover: hover) {
+		.public-hero::before {
+			translate: calc(var(--pointer-x, 0) * 6%) calc(var(--pointer-y, 0) * 9%);
+			transition: translate 850ms cubic-bezier(0.2, 0, 0, 1);
+		}
+		.public-hero::after {
+			translate: calc(var(--pointer-x, 0) * 26%) calc(var(--pointer-y, 0) * 16%);
+			transition: translate 550ms cubic-bezier(0.2, 0, 0, 1);
+		}
+	}
+	@keyframes sage-drift {
+		from {
+			transform: translate(-6%, 6%);
+		}
+		to {
+			transform: translate(6%, -5%) scaleY(0.88);
+		}
+	}
+	@keyframes cream-drift {
+		from {
+			transform: translate(4%, 3%);
+		}
+		to {
+			opacity: 0.65;
+			transform: translate(-22%, -4%);
+		}
+	}
+	.device-feature .arrived .device-laptop {
+		animation: device-in 0.75s cubic-bezier(0.2, 0, 0, 1) backwards;
+	}
+	.device-feature .arrived .device-phone {
+		animation: phone-in 0.7s 0.28s cubic-bezier(0.2, 0, 0, 1) backwards;
+	}
+	@keyframes device-in {
+		from {
+			opacity: 0;
+			transform: translate(4%, 5%);
+		}
+	}
+	@keyframes phone-in {
+		from {
+			opacity: 0;
+			transform: translate(-10%, 12%) rotate(-5deg);
+		}
+	}
+}
 .public-footer {
 	padding: 64px 0 env(safe-area-inset-bottom);
 	margin-top: 18px;
@@ -490,9 +661,9 @@
 	.public-hero {
 		padding: 27px 14px 47px;
 	}
-	.public-hero:before {
-		inset: -30px 0 -245px;
-		background-position: 63% center;
+	.public-hero::before,
+	.public-hero::after {
+		bottom: -445px;
 	}
 	.public-home .public-hero h1 {
 		font-size: clamp(40px, 12.3vw, 60px);
@@ -604,7 +775,7 @@
 	html:has(.public-home) {
 		scroll-behavior: smooth;
 	}
-	.public-hero > *,
+	.public-hero > :where(:not(.hero-glow)),
 	.story-row.arrived > *,
 	.sample-board.arrived,
 	.public-footer.arrived > *,

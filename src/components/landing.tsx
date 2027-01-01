@@ -5,7 +5,10 @@ import {
 	CalendarDays,
 	CirclePlus,
 	House,
+	Monitor,
 	Route,
+	Smartphone,
+	Tablet,
 } from "lucide-react";
 import { useEffect, useRef } from "react";
 import "./landing.css";
@@ -142,6 +145,43 @@ const features = [
 
 export const Landing = () => {
 	const root = useRef<HTMLDivElement>(null);
+	const hero = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		const gradient = hero.current;
+		const stage = gradient?.parentElement;
+		if (!(gradient && stage)) {
+			return;
+		}
+		const motion = window.matchMedia("(prefers-reduced-motion: no-preference)");
+		const reset = () => {
+			gradient.style.removeProperty("--pointer-x");
+			gradient.style.removeProperty("--pointer-y");
+			gradient.classList.remove("tracking");
+		};
+		const follow = (event: PointerEvent) => {
+			if (!motion.matches || event.pointerType === "touch") {
+				return;
+			}
+			const { left, top, width, height } = stage.getBoundingClientRect();
+			const x = (event.clientX - left) / width - 0.5;
+			const y = (event.clientY - top) / height - 0.5;
+			gradient.style.setProperty("--pointer-x", String(x));
+			gradient.style.setProperty("--pointer-y", String(y));
+			gradient.style.setProperty("--glow-x", `${event.clientX - left}px`);
+			gradient.style.setProperty("--glow-y", `${event.clientY - top}px`);
+			gradient.classList.add("tracking");
+		};
+		stage.addEventListener("pointermove", follow);
+		stage.addEventListener("pointerleave", reset);
+		window.addEventListener("blur", reset);
+		motion.addEventListener("change", reset);
+		return () => {
+			stage.removeEventListener("pointermove", follow);
+			stage.removeEventListener("pointerleave", reset);
+			window.removeEventListener("blur", reset);
+			motion.removeEventListener("change", reset);
+		};
+	}, []);
 	useEffect(() => {
 		if (!(root.current && "IntersectionObserver" in window)) {
 			return;
@@ -178,17 +218,20 @@ export const Landing = () => {
 				<Login />
 			</header>
 			<main>
-				<div className="public-hero">
-					<h1>
-						What will you <span>learn today?</span>
-					</h1>
-					<p>
-						Choose a goal, plan a small step and keep a record of what you
-						learn.
-					</p>
-					<StartLink />
+				<div>
+					<div className="public-hero" ref={hero}>
+						<div aria-hidden="true" className="hero-glow" />
+						<h1>
+							What will you <span>learn today?</span>
+						</h1>
+						<p>
+							Choose a goal, plan a small step and keep a record of what you
+							learn.
+						</p>
+						<StartLink />
+					</div>
+					<Preview />
 				</div>
-				<Preview />
 				{features.map(({ id, label, title, description, Demo }) => (
 					<section className="studio-feature" id={id} key={id}>
 						<div className="story-row">
@@ -201,6 +244,37 @@ export const Landing = () => {
 						</div>
 					</section>
 				))}
+				<section className="studio-feature device-feature">
+					<div className="story-row">
+						<div className="studio-copy">
+							<small>04　/　Across devices</small>
+							<h2>
+								Your plan,
+								<br />
+								wherever you are.
+							</h2>
+							<p>
+								Plan on your laptop. Check off a task on your phone. Sign in to
+								the same account to pick up where you left off.
+							</p>
+							<ul className="platforms">
+								<li>
+									<Monitor /> Desktop
+								</li>
+								<li>
+									<Tablet /> Tablet
+								</li>
+								<li>
+									<Smartphone /> Phone
+								</li>
+							</ul>
+						</div>
+						<div aria-hidden="true" className="device-scene">
+							<div className="device-laptop" />
+							<div className="device-phone" />
+						</div>
+					</div>
+				</section>
 			</main>
 			<footer className="public-footer">
 				<h2>What’s your first step?</h2>

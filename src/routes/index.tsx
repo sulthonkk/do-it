@@ -9,6 +9,7 @@ import { writeReflection } from "../diary";
 import { replaceMemory } from "../memories";
 import "../phone.css";
 import { createFileRoute } from "@tanstack/react-router";
+import { NotebookPen, Pencil } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
 	monday,
@@ -18,9 +19,15 @@ import {
 	summarize,
 	toggleDone,
 } from "../checklist";
-import { Agenda, PlanActions, useToday } from "../components/agenda";
+import { Agenda, useToday } from "../components/agenda";
 import { Auth } from "../components/auth";
-import { QuickAdd, TaskList } from "../components/checklist";
+import {
+	DeleteTask,
+	TaskDetails,
+	TaskForm,
+	TaskList,
+	TaskProperties,
+} from "../components/checklist";
 import { Landing } from "../components/landing";
 import { ProgressTracker } from "../components/ui/progress-tracker";
 import "../styles.css";
@@ -88,7 +95,9 @@ function App() {
 	const [menu, setMenu] = useState(false);
 	const [activeGoal, setActiveGoal] = useState("");
 	const [activeTask, setActiveTask] = useState("");
-	const [dialog, setDialog] = useState<"goal" | "edit" | "task" | null>(null);
+	const [dialog, setDialog] = useState<
+		"goal" | "edit" | "task" | "edit-task" | null
+	>(null);
 	const [theme, setTheme] = useState("light");
 	const [notice, setNotice] = useState("");
 	const [account, setAccount] = useState<{ id: string; email: string } | null>(
@@ -224,6 +233,15 @@ function App() {
 		immediate.current = true;
 		const now = new Date();
 		editTask(item.id, (current) => toggleDone(current, now));
+		setNotice("");
+	};
+	const deleteTask = (item: Task) => {
+		immediate.current = true;
+		setStore((current) => ({
+			...current,
+			tasks: current.tasks.filter((entry) => entry.id !== item.id),
+		}));
+		setActiveTask("");
 		setNotice("");
 	};
 
@@ -810,18 +828,8 @@ function App() {
 				</div>
 			</main>
 			{task && (
-				<div className="overlay">
-					<section className="drawer">
-						<div className="drawer-head">
-							<small>TASK DETAILS</small>
-							<button
-								aria-label="Close"
-								onClick={() => setActiveTask("")}
-								type="button"
-							>
-								×
-							</button>
-						</div>
+				<TaskDetails close={() => setActiveTask("")}>
+					<div className="task-body">
 						<div className="drawer-title">
 							<input
 								aria-label={task.title}
@@ -832,19 +840,33 @@ function App() {
 							/>
 							<h2>{task.title}</h2>
 						</div>
-						<p>{task.description}</p>
-						<p className="muted">{task.plannedDate || "No date"}</p>
-						{task.done ? null : (
-							<PlanActions
-								apply={(date) => {
-									move([task.id], date);
-									setActiveTask("");
-								}}
-								later="No date"
-								today={today}
-							/>
+						{Boolean(task.description) && (
+							<p className="task-description">{task.description}</p>
 						)}
-						<div className="muted">{taskGoal?.title || "Personal task"}</div>
+						<TaskProperties
+							date={task.plannedDate ?? ""}
+							goalId={task.goalId}
+							goals={store.goals}
+							setDate={(date) => {
+								if (!task.done) {
+									move([task.id], date || undefined);
+									return;
+								}
+								immediate.current = true;
+								editTask(task.id, (current) => ({
+									...current,
+									plannedDate: date || undefined,
+								}));
+							}}
+							setGoal={(goalId) => {
+								immediate.current = true;
+								editTask(task.id, (current) => ({
+									...current,
+									goalId,
+									milestoneId: "",
+								}));
+							}}
+						/>
 						{notice ? <p className="notice">{notice}</p> : null}
 						{taskGoal && youtubeId(taskGoal.youtube) && (
 							<>
@@ -891,6 +913,7 @@ function App() {
 							open={Boolean(task.reflection)}
 						>
 							<summary>
+								<NotebookPen />
 								{task.reflection ? "Reflection" : "Add reflection"}
 							</summary>
 							<textarea
@@ -904,8 +927,19 @@ function App() {
 								value={task.reflection}
 							/>
 						</details>
-					</section>
-				</div>
+					</div>
+					<div className="task-buttons">
+						<DeleteTask confirm={() => deleteTask(task)} task={task} />
+						<button
+							className="task-primary"
+							onClick={() => setDialog("edit-task")}
+							type="button"
+						>
+							<Pencil />
+							Edit task
+						</button>
+					</div>
+				</TaskDetails>
 			)}
 			{dialog === "goal" || dialog === "edit" ? (
 				<GoalForm
@@ -928,20 +962,54 @@ function App() {
 					}}
 				/>
 			) : null}
-			{dialog === "task" && (
-				<QuickAdd
+			{dialog === "edit-task" && task && (
+				<TaskForm
 					close={() => setDialog(null)}
-					create={(t) => {
-						if (view === "calendar" && goalFilter && t.goalId !== goalFilter) {
+					date=""
+					goalId=""
+					goals={store.goals}
+					key={task.id}
+					save={(fields) => {
+						immediate.current = true;
+						editTask(task.id, (current) => ({
+							...current,
+							...fields,
+							milestoneId:
+								current.goalId === fields.goalId ? current.milestoneId : "",
+						}));
+						setDialog(null);
+					}}
+					task={task}
+					today={today}
+				/>
+			)}
+			{dialog === "task" && (
+				<TaskForm
+					close={() => setDialog(null)}
+					date={quickDate}
+					goalId={view === "goals" ? activeGoal : quickGoal}
+					goals={store.goals}
+					save={(fields) => {
+						if (
+							view === "calendar" &&
+							goalFilter &&
+							fields.goalId !== goalFilter
+						) {
 							setGoalFilter("");
 						}
+						const id = uid();
 						immediate.current = true;
 						setStore((s) => ({
 							...s,
 							tasks: [
 								...s.tasks,
 								{
-									...t,
+									...fields,
+									id,
+									done: false,
+									sessions: [],
+									reflection: "",
+									milestoneId: "",
 									order: s.tasks.reduce(
 										(max, item) => Math.max(max, item.order + 1),
 										0
@@ -951,9 +1019,7 @@ function App() {
 						}));
 						setDialog(null);
 					}}
-					date={quickDate}
-					goalId={view === "goals" ? activeGoal : quickGoal}
-					goals={store.goals}
+					today={today}
 				/>
 			)}
 		</div>
